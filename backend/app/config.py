@@ -1,3 +1,4 @@
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -13,6 +14,14 @@ class Settings(BaseSettings):
     upload_dir: str = "uploads"
     app_env: str = "development"
     cors_origins: list[str] = ["http://localhost:5173"]
+
+    @model_validator(mode="after")
+    def _require_strong_secret_in_production(self):
+        if self.app_env == "production" and (
+            len(self.jwt_secret.encode()) < 32 or self.jwt_secret.startswith("change-me")
+        ):
+            raise ValueError("JWT_SECRET must be 32+ bytes and not a placeholder when APP_ENV=production")
+        return self
 
 
 settings = Settings()

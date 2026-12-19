@@ -8,3 +8,5 @@ frontend/dist/
 *.pyc
 .pytest_cache/
 *.tsbuildinfo
+frontend/test-results/
+frontend/playwright-report/
