@@ -36,4 +36,17 @@ describe("api client", () => {
     expect(out).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem("refresh_token")).toBeNull();
   });
+
+  it("concurrent_401s_share_one_refresh_and_one_logout", async () => {
+    const out = vi.fn();
+    setAuthHandlers({ onLogout: out });
+    const f = vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+      String(url).includes("/api/auth/refresh") ? json(401, { detail: "bad" }) : json(401, { detail: "x" }),
+    );
+    const results = await Promise.allSettled([api.get("/api/a"), api.get("/api/b"), api.get("/api/c")]);
+    expect(results.every((r) => r.status === "rejected")).toBe(true);
+    const refreshCalls = f.mock.calls.filter((c) => String(c[0]).includes("/api/auth/refresh"));
+    expect(refreshCalls).toHaveLength(1);
+    expect(out).toHaveBeenCalledTimes(1);
+  });
 });

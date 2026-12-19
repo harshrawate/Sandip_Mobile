@@ -7,3 +7,4 @@ backend/uploads/
 frontend/dist/
 *.pyc
 .pytest_cache/
+*.tsbuildinfo

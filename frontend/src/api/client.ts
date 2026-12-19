@@ -56,9 +56,18 @@ async function doRefresh(): Promise<boolean> {
 }
 
 function refreshOnce(): Promise<boolean> {
-  refreshing ??= doRefresh().finally(() => {
-    refreshing = null;
-  });
+  refreshing ??= doRefresh()
+    .then((ok) => {
+      if (!ok) {
+        setAccessToken(null);
+        setRefreshToken(null);
+        onLogout?.();
+      }
+      return ok;
+    })
+    .finally(() => {
+      refreshing = null;
+    });
   return refreshing;
 }
 
@@ -79,11 +88,6 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   if (res.status === 401 && !path.startsWith("/api/auth/")) {
     if (await refreshOnce()) {
       res = await send(method, path, body);
-    }
-    if (res.status === 401) {
-      setAccessToken(null);
-      setRefreshToken(null);
-      onLogout?.();
     }
   }
   if (!res.ok) {
