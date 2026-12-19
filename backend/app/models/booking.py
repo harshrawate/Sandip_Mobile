@@ -26,4 +26,4 @@ class VisitBooking(Base):
         Enum(BookingStatus, name="booking_status"), default=BookingStatus.new, index=True)
     note: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    handled_by: Mapped[int | None] = mapped_column(ForeignKey("users.id"), default=None)
+    handled_by: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), default=None)

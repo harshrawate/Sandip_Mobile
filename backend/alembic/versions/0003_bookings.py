@@ -24,7 +24,7 @@ def upgrade():
     sa.Column('note', sa.Text(), nullable=False),
     sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()'), nullable=False),
     sa.Column('handled_by', sa.Integer(), nullable=True),
-    sa.ForeignKeyConstraint(['handled_by'], ['users.id'], ),
+    sa.ForeignKeyConstraint(['handled_by'], ['users.id'], ondelete='SET NULL'),
     sa.ForeignKeyConstraint(['product_id'], ['products.id'], ondelete='SET NULL'),
     sa.PrimaryKeyConstraint('id')
     )
