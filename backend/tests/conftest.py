@@ -1,0 +1,66 @@
+import psycopg
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
+from sqlalchemy.orm import Session
+
+from app.config import settings
+from app.db import Base, get_session
+from app.main import app
+
+TEST_DB = "shop_test"
+
+
+def _test_url():
+    return make_url(settings.database_url).set(database=TEST_DB)
+
+
+def _ensure_test_db():
+    url = make_url(settings.database_url)
+    with psycopg.connect(
+        host=url.host, port=url.port, user=url.username,
+        password=url.password, dbname="postgres", autocommit=True,
+    ) as conn:
+        exists = conn.execute(
+            "SELECT 1 FROM pg_database WHERE datname = %s", (TEST_DB,)
+        ).fetchone()
+        if not exists:
+            conn.execute(f'CREATE DATABASE "{TEST_DB}"')
+
+
+@pytest.fixture(scope="session")
+def engine():
+    _ensure_test_db()
+    eng = create_engine(_test_url())
+    Base.metadata.create_all(eng)
+    yield eng
+    eng.dispose()
+
+
+@pytest.fixture(autouse=True)
+def _clean(engine):
+    yield
+    tables = [t.name for t in Base.metadata.sorted_tables]
+    if tables:
+        names = ", ".join(f'"{n}"' for n in tables)
+        with engine.begin() as conn:
+            conn.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+
+
+@pytest.fixture
+def db(engine):
+    with Session(engine) as session:
+        yield session
+
+
+@pytest.fixture
+def client(engine):
+    def override():
+        with Session(engine) as session:
+            yield session
+
+    app.dependency_overrides[get_session] = override
+    with TestClient(app) as c:
+        yield c
+    app.dependency_overrides.clear()
