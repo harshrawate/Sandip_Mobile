@@ -1,0 +1,108 @@
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export interface Tokens {
+  access_token: string;
+  refresh_token: string;
+  user: unknown;
+}
+
+const REFRESH_KEY = "refresh_token";
+
+let accessToken: string | null = null;
+let onLogout: (() => void) | null = null;
+let onTokens: ((t: Tokens) => void) | null = null;
+let refreshing: Promise<boolean> | null = null;
+
+export function setAccessToken(t: string | null) {
+  accessToken = t;
+}
+export function getAccessToken() {
+  return accessToken;
+}
+export function getRefreshToken() {
+  return localStorage.getItem(REFRESH_KEY);
+}
+export function setRefreshToken(t: string | null) {
+  if (t) localStorage.setItem(REFRESH_KEY, t);
+  else localStorage.removeItem(REFRESH_KEY);
+}
+export function setAuthHandlers(h: { onLogout?: (() => void) | null; onTokens?: ((t: Tokens) => void) | null }) {
+  onLogout = h.onLogout ?? null;
+  onTokens = h.onTokens ?? null;
+}
+
+async function doRefresh(): Promise<boolean> {
+  const rt = getRefreshToken();
+  if (!rt) return false;
+  try {
+    const res = await fetch("/api/auth/refresh", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: rt }),
+    });
+    if (!res.ok) return false;
+    const data = (await res.json()) as Tokens;
+    setAccessToken(data.access_token);
+    setRefreshToken(data.refresh_token);
+    onTokens?.(data);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function refreshOnce(): Promise<boolean> {
+  refreshing ??= doRefresh().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+function send(method: string, path: string, body?: unknown): Promise<Response> {
+  const headers: Record<string, string> = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+  let payload: BodyInit | undefined;
+  if (body instanceof FormData) payload = body;
+  else if (body !== undefined) {
+    headers["Content-Type"] = "application/json";
+    payload = JSON.stringify(body);
+  }
+  return fetch(path, { method, headers, body: payload });
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  let res = await send(method, path, body);
+  if (res.status === 401 && !path.startsWith("/api/auth/")) {
+    if (await refreshOnce()) {
+      res = await send(method, path, body);
+    }
+    if (res.status === 401) {
+      setAccessToken(null);
+      setRefreshToken(null);
+      onLogout?.();
+    }
+  }
+  if (!res.ok) {
+    let msg = res.statusText;
+    try {
+      const d = await res.json();
+      if (typeof d?.detail === "string") msg = d.detail;
+    } catch {
+      /* ignore */
+    }
+    throw new ApiError(res.status, msg);
+  }
+  if (res.status === 204) return undefined as T;
+  return (await res.json()) as T;
+}
+
+export const api = {
+  get: <T>(path: string) => request<T>("GET", path),
+  post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
+  patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),
+  del: <T>(path: string) => request<T>("DELETE", path),
+};
