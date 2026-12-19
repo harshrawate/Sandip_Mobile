@@ -1,0 +1,32 @@
+"""Create or update one admin user: python -m scripts.seed_admin --email a@b.c --name Admin --password secret"""
+import argparse
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.db import engine
+from app.models.user import Role, User
+from app.security import hash_password
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    p.add_argument("--email", required=True)
+    p.add_argument("--name", required=True)
+    p.add_argument("--password", required=True)
+    a = p.parse_args()
+    with Session(engine) as db:
+        user = db.scalar(select(User).where(User.email == a.email))
+        if user is None:
+            user = User(email=a.email)
+            db.add(user)
+        user.name = a.name
+        user.password_hash = hash_password(a.password)
+        user.role = Role.admin
+        user.is_active = True
+        db.commit()
+        print(f"admin ready: {user.email} (id={user.id})")
+
+
+if __name__ == "__main__":
+    main()

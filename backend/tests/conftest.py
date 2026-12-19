@@ -1,3 +1,5 @@
+import uuid
+
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
@@ -7,7 +9,10 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.db import Base, get_session
+from app.limiter import limiter
 from app.main import app
+from app.models.user import Role, User
+from app.security import create_token, hash_password
 
 TEST_DB = "shop_test"
 
@@ -64,3 +69,33 @@ def client(engine):
     with TestClient(app) as c:
         yield c
     app.dependency_overrides.clear()
+
+
+@pytest.fixture(autouse=True)
+def _reset_limiter():
+    limiter.reset()
+    yield
+    limiter.reset()
+
+
+@pytest.fixture
+def make_user(db):
+    def _make(role=Role.user, active=True) -> User:
+        u = User(
+            name="Test", email=f"u{uuid.uuid4().hex[:10]}@example.com",
+            password_hash=hash_password("secret123"), role=role, is_active=active,
+        )
+        db.add(u)
+        db.commit()
+        db.refresh(u)
+        return u
+
+    return _make
+
+
+@pytest.fixture
+def auth_header():
+    def _h(user: User) -> dict:
+        return {"Authorization": f"Bearer {create_token(user.id, 'access')}"}
+
+    return _h

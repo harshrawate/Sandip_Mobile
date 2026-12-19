@@ -1,0 +1,112 @@
+import uuid
+
+from fastapi import Depends
+
+from app.deps import require_role
+from app.main import app
+from app.models.user import Role, User
+from app.security import hash_password
+
+
+def _email():
+    return f"u{uuid.uuid4().hex[:8]}@example.com"
+
+
+def _make(db, active=True, password="secret123"):
+    u = User(name="T", email=_email(), password_hash=hash_password(password),
+             role=Role.employee, is_active=active)
+    db.add(u)
+    db.commit()
+    db.refresh(u)
+    return u
+
+
+def test_login_success_returns_tokens(client, db):
+    u = _make(db)
+    r = client.post("/api/auth/login", json={"email": u.email, "password": "secret123"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["access_token"] and body["refresh_token"]
+    assert body["user"]["email"] == u.email
+    assert "password_hash" not in body["user"]
+
+
+def test_login_wrong_password_401(client, db):
+    u = _make(db)
+    r = client.post("/api/auth/login", json={"email": u.email, "password": "nope"})
+    assert r.status_code == 401
+
+
+def test_login_inactive_user_401(client, db):
+    u = _make(db, active=False)
+    r = client.post("/api/auth/login", json={"email": u.email, "password": "secret123"})
+    assert r.status_code == 401
+
+
+def test_me_requires_token_401(client):
+    assert client.get("/api/auth/me").status_code == 401
+
+
+def test_me_and_refresh(client, db):
+    u = _make(db)
+    tok = client.post("/api/auth/login", json={"email": u.email, "password": "secret123"}).json()
+    r = client.get("/api/auth/me", headers={"Authorization": f"Bearer {tok['access_token']}"})
+    assert r.status_code == 200 and r.json()["id"] == u.id
+    r = client.post("/api/auth/refresh", json={"refresh_token": tok["refresh_token"]})
+    assert r.status_code == 200 and r.json()["access_token"]
+    # access token must not work as refresh token
+    r = client.post("/api/auth/refresh", json={"refresh_token": tok["access_token"]})
+    assert r.status_code == 401
+    # refresh token must not work as access token
+    r = client.get("/api/auth/me", headers={"Authorization": f"Bearer {tok['refresh_token']}"})
+    assert r.status_code == 401
+
+
+def test_deactivated_user_token_rejected_on_next_request(client, db):
+    u = _make(db)
+    tok = client.post("/api/auth/login", json={"email": u.email, "password": "secret123"}).json()
+    h = {"Authorization": f"Bearer {tok['access_token']}"}
+    assert client.get("/api/auth/me", headers=h).status_code == 200
+    u.is_active = False
+    db.commit()
+    assert client.get("/api/auth/me", headers=h).status_code == 401
+
+
+def test_require_role_blocks_employee_403(client, make_user, auth_header):
+    @app.get("/api/_test/admin-only", dependencies=[Depends(require_role(Role.admin))])
+    def admin_only():
+        return {"ok": True}
+
+    try:
+        emp = make_user(Role.employee)
+        adm = make_user(Role.admin)
+        assert client.get("/api/_test/admin-only", headers=auth_header(emp)).status_code == 403
+        assert client.get("/api/_test/admin-only", headers=auth_header(adm)).status_code == 200
+    finally:
+        app.router.routes[:] = [r for r in app.router.routes
+                                if getattr(r, "path", "") != "/api/_test/admin-only"]
+
+
+def test_login_rate_limited_after_10_attempts_429(client):
+    codes = [client.post("/api/auth/login", json={"email": "x@example.com", "password": "bad"}).status_code
+             for _ in range(11)]
+    assert codes[:10] == [401] * 10
+    assert codes[10] == 429
+
+
+def test_password_hash_is_not_plaintext():
+    from app.security import verify_password
+    h = hash_password("secret123")
+    assert h != "secret123" and "secret123" not in h
+    assert verify_password("secret123", h)
+    assert not verify_password("other", h)
+
+
+def test_log_action_writes_row(db, make_user):
+    from app.audit import log_action
+    from app.models.audit import AuditLog
+    u = make_user(Role.admin)
+    log_action(db, u, "create", "product", 5)
+    db.commit()
+    row = db.query(AuditLog).one()
+    assert (row.user_id, row.action, row.entity, row.entity_id) == (u.id, "create", "product", 5)
