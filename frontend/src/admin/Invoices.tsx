@@ -49,7 +49,7 @@ export function Invoices() {
     <div className="p-4">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Invoices</h1>
-        <Link to="/admin/invoices/new" className="inline-flex min-h-[48px] items-center rounded-lg bg-gray-900 px-5 text-base font-semibold text-white">New invoice</Link>
+        <Link to="/admin/invoices/new" className="btn-add inline-flex items-center">New invoice</Link>
       </div>
       <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Status filter">
         {CHIPS.map((c) => (

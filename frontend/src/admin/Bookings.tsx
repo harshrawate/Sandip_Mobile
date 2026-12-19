@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, ApiError } from "../api/client";
+import { api } from "../api/client";
+import { errorMessage } from "../lib/errors";
 import { LoadMore } from "../components/LoadMore";
 import { ButtonSpinner, InlineLoader, SkeletonRows } from "../components/Loader";
 import { usePagedList } from "../lib/usePagedList";
@@ -32,7 +33,7 @@ function BookingCard({ booking, productName }: { booking: Booking; productName?:
       await api.patch(`/api/admin/bookings/${booking.id}`, { status, note });
       setMsg({ ok: true, text: "Saved." });
     } catch (e) {
-      setMsg({ ok: false, text: e instanceof ApiError ? e.message : "Could not save." });
+      setMsg({ ok: false, text: errorMessage(e, "Could not save.") });
     }
     setSaving(false);
   }

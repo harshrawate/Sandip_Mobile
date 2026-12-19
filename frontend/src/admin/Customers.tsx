@@ -1,21 +1,18 @@
 import { useState, type FormEvent } from "react";
-import { api, ApiError } from "../api/client";
+import { api } from "../api/client";
+import { errorMessage } from "../lib/errors";
 import { useAuth } from "../auth/AuthContext";
 import { LoadMore } from "../components/LoadMore";
 import { ButtonSpinner, InlineLoader, SkeletonRows } from "../components/Loader";
 import { formatINR } from "../lib/format";
+import { isMoney } from "../lib/invoiceMath";
 import { usePagedList } from "../lib/usePagedList";
 import { CustomerForm, type Customer, type CustomerValues } from "./CustomerForm";
 
-const MONEY = /^\d+(\.\d{1,2})?$/;
 
 /** Dues arrive as a Decimal string; display only, with paise. */
 function money(v: string): string {
   return formatINR(v, 2);
-}
-
-function msg(e: unknown, fallback: string): string {
-  return e instanceof ApiError ? e.message : fallback;
 }
 
 function PaymentSheet({ c, onDone, onCancel }: { c: Customer; onDone: (c: Customer) => void; onCancel: () => void }) {
@@ -26,14 +23,14 @@ function PaymentSheet({ c, onDone, onCancel }: { c: Customer; onDone: (c: Custom
   async function submit(ev: FormEvent) {
     ev.preventDefault();
     const a = amount.trim();
-    if (!MONEY.test(a) || Number(a) <= 0) return setError("Enter an amount greater than 0, like 500 or 500.50.");
+    if (!isMoney(a) || Number(a) <= 0) return setError("Enter an amount greater than 0, like 500 or 500.50.");
     if (Number(a) > Number(c.dues)) return setError(`Amount cannot be more than the dues (${money(c.dues)}).`);
     setError("");
     setBusy(true);
     try {
       onDone(await api.post<Customer>(`/api/admin/customers/${c.id}/payment`, { amount: a }));
     } catch (e) {
-      setError(msg(e, "Could not save the payment."));
+      setError(errorMessage(e, "Could not save the payment."));
       setBusy(false);
     }
   }
@@ -71,7 +68,7 @@ function CustomerCard({ c, isAdmin, onChange, onRemove, onError }: {
       onChange(await api.patch<Customer>(`/api/admin/customers/${c.id}`, v));
       setMode("");
     } catch (e) {
-      setFormError(msg(e, "Could not save the customer."));
+      setFormError(errorMessage(e, "Could not save the customer."));
     }
     setSaving(false);
   }
@@ -84,7 +81,7 @@ function CustomerCard({ c, isAdmin, onChange, onRemove, onError }: {
       await api.del(`/api/admin/customers/${c.id}`);
       onRemove(c.id);
     } catch (e) {
-      onError(msg(e, "Could not delete the customer."));
+      onError(errorMessage(e, "Could not delete the customer."));
       setMode("");
       setDeleting(false);
     }
@@ -153,7 +150,7 @@ export function Customers() {
       update((l) => [c, ...l], 1);
       setAdding(false);
     } catch (e) {
-      setFormError(msg(e, "Could not create the customer."));
+      setFormError(errorMessage(e, "Could not create the customer."));
     }
     setSaving(false);
   }
@@ -163,7 +160,7 @@ export function Customers() {
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Customers</h1>
         {!adding && (
-          <button onClick={() => setAdding(true)} className="min-h-[48px] rounded-lg bg-gray-900 px-5 text-base font-semibold text-white">Add customer</button>
+          <button onClick={() => setAdding(true)} className="btn-add">Add customer</button>
         )}
       </div>
       {adding && <CustomerForm saving={saving} error={formError} onSubmit={create} onCancel={() => setAdding(false)} />}

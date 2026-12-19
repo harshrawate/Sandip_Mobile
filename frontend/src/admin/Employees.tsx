@@ -12,7 +12,7 @@ function friendly(e: unknown): string {
   return "Something went wrong. Try again.";
 }
 
-const input = "min-h-[44px] w-full rounded-lg border px-3 text-base";
+
 
 function EmployeeRow({ emp, onChange, onError }: { emp: User; onChange: (u: User) => void; onError: (m: string) => void }) {
   const { user } = useAuth();
@@ -104,14 +104,14 @@ function EmployeeRow({ emp, onChange, onError }: { emp: User; onChange: (u: User
       )}
       {editing && (
         <form onSubmit={saveEdit} className="mt-2 flex flex-col gap-2">
-          <input aria-label="Name" className={input} value={name} onChange={(e) => setName(e.target.value)} />
-          <input aria-label="Email" type="email" className={input} value={email} onChange={(e) => setEmail(e.target.value)} />
+          <input aria-label="Name" className="field-input" value={name} onChange={(e) => setName(e.target.value)} />
+          <input aria-label="Email" type="email" className="field-input" value={email} onChange={(e) => setEmail(e.target.value)} />
           <button type="submit" disabled={busy !== ""} aria-busy={busy === "edit"} className="min-h-[44px] rounded-lg bg-gray-900 px-4 text-white disabled:opacity-60">{busy === "edit" && <ButtonSpinner />}Save changes</button>
         </form>
       )}
       {resetting && (
         <form onSubmit={reset} className="mt-2 flex flex-col gap-2">
-          <input aria-label="New password" type="password" autoComplete="new-password" className={input} value={pw} onChange={(e) => setPw(e.target.value)} />
+          <input aria-label="New password" type="password" autoComplete="new-password" className="field-input" value={pw} onChange={(e) => setPw(e.target.value)} />
           {pwError && <p role="alert" className="text-sm text-red-600">{pwError}</p>}
           <button type="submit" disabled={busy !== ""} aria-busy={busy === "reset"} className="min-h-[44px] rounded-lg bg-gray-900 px-4 text-white disabled:opacity-60">{busy === "reset" && <ButtonSpinner />}Set new password</button>
         </form>
@@ -158,7 +158,7 @@ export function Employees() {
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Employees</h1>
         {!adding && (
-          <button onClick={() => setAdding(true)} className="min-h-[48px] rounded-lg bg-gray-900 px-5 text-base font-semibold text-white">
+          <button onClick={() => setAdding(true)} className="btn-add">
             Add employee
           </button>
         )}
@@ -166,16 +166,16 @@ export function Employees() {
       {adding && (
         <form onSubmit={create} noValidate className="mb-4 flex flex-col gap-3 rounded-xl border bg-white p-3">
           <div>
-            <label htmlFor="emp-name" className="mb-1 block text-sm font-medium">Name</label>
-            <input id="emp-name" className={input} value={name} onChange={(e) => setName(e.target.value)} />
+            <label htmlFor="emp-name" className="field-label">Name</label>
+            <input id="emp-name" className="field-input" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div>
-            <label htmlFor="emp-email" className="mb-1 block text-sm font-medium">Email</label>
-            <input id="emp-email" type="email" className={input} value={email} onChange={(e) => setEmail(e.target.value)} />
+            <label htmlFor="emp-email" className="field-label">Email</label>
+            <input id="emp-email" type="email" className="field-input" value={email} onChange={(e) => setEmail(e.target.value)} />
           </div>
           <div>
-            <label htmlFor="emp-pw" className="mb-1 block text-sm font-medium">Password (min 8 characters)</label>
-            <input id="emp-pw" type="password" autoComplete="new-password" className={input} value={password} onChange={(e) => setPassword(e.target.value)} />
+            <label htmlFor="emp-pw" className="field-label">Password (min 8 characters)</label>
+            <input id="emp-pw" type="password" autoComplete="new-password" className="field-input" value={password} onChange={(e) => setPassword(e.target.value)} />
           </div>
           {formError && <p role="alert" className="text-red-600">{formError}</p>}
           <div className="flex gap-2">

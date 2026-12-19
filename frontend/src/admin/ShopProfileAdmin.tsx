@@ -1,11 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, ApiError } from "../api/client";
+import { api } from "../api/client";
+import { errorMessage } from "../lib/errors";
 import { ButtonSpinner, InlineLoader, Spinner } from "../components/Loader";
 import { useShopProfile, type ShopProfileData } from "../shopProfile";
 
-const input = "min-h-[44px] w-full rounded-lg border px-3 text-base";
 const area = "w-full rounded-lg border p-3 text-base";
-const label = "mb-1 block text-sm font-medium";
 
 type TextKey = Exclude<keyof ShopProfileData, "owner_photo_url">;
 const FIELDS: { key: TextKey; label: string; kind?: "area" | "tel" | "url"; hint?: string; max: number }[] = [
@@ -61,7 +60,7 @@ export function ShopProfileAdmin() {
       await refresh();
       setSaved(true);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Could not save the shop profile.");
+      setError(errorMessage(e, "Could not save the shop profile."));
     }
     setSaving(false);
   }
@@ -78,7 +77,7 @@ export function ShopProfileAdmin() {
       setPhoto(p.owner_photo_url);
       await refresh();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Could not upload the photo.");
+      setError(errorMessage(e, "Could not upload the photo."));
     }
     setPreview(null);
     setPhotoBusy(null);
@@ -93,7 +92,7 @@ export function ShopProfileAdmin() {
       setPhoto(null);
       await refresh();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Could not remove the photo.");
+      setError(errorMessage(e, "Could not remove the photo."));
     }
     setPhotoBusy(null);
   }
@@ -109,7 +108,7 @@ export function ShopProfileAdmin() {
       <p className="text-sm text-gray-600">These details appear on the public website. Empty fields fall back to the built-in defaults.</p>
 
       <div>
-        <span className={label}>Owner photo</span>
+        <span className="field-label">Owner photo</span>
         <div className="flex items-center gap-3">
           <div className="relative h-24 w-24 shrink-0 overflow-hidden rounded-full bg-gray-100">
             {shown && <img src={shown} alt="Owner photo preview" className={`h-full w-full object-cover ${photoBusy ? "opacity-50" : ""}`} />}
@@ -136,12 +135,12 @@ export function ShopProfileAdmin() {
 
       {FIELDS.map((f) => (
         <div key={f.key}>
-          <label htmlFor={`sp-${f.key}`} className={label}>{f.label}</label>
+          <label htmlFor={`sp-${f.key}`} className="field-label">{f.label}</label>
           {f.kind === "area" ? (
             <textarea id={`sp-${f.key}`} rows={4} maxLength={f.max} className={area} value={form[f.key]}
               onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />
           ) : (
-            <input id={`sp-${f.key}`} maxLength={f.max} className={input} value={form[f.key]}
+            <input id={`sp-${f.key}`} maxLength={f.max} className="field-input" value={form[f.key]}
               type={f.kind === "tel" ? "tel" : f.kind === "url" ? "url" : "text"}
               inputMode={f.kind === "tel" ? "tel" : undefined}
               onChange={(e) => setForm({ ...form, [f.key]: e.target.value })} />

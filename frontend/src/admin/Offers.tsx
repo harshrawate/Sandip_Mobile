@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { api, ApiError } from "../api/client";
+import { api } from "../api/client";
+import { errorMessage } from "../lib/errors";
 import { useAuth } from "../auth/AuthContext";
 import { LoadMore } from "../components/LoadMore";
 import { ButtonSpinner, InlineLoader, SkeletonRows } from "../components/Loader";
@@ -29,7 +30,7 @@ export function Offers() {
     try {
       await fn();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : fail);
+      setError(errorMessage(e, fail));
     }
     setBusy(null);
   }
@@ -71,7 +72,7 @@ export function Offers() {
     <div className="p-4">
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Offers</h1>
-        <button onClick={() => setEditing("new")} className="min-h-[48px] rounded-lg bg-gray-900 px-5 text-base font-semibold text-white">
+        <button onClick={() => setEditing("new")} className="btn-add">
           Add offer
         </button>
       </div>

@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { api, ApiError } from "../api/client";
+import { api } from "../api/client";
+import { errorMessage } from "../lib/errors";
 import { useAuth } from "../auth/AuthContext";
 import type { Category, ProductImage } from "../api/catalog";
 import { ButtonSpinner, Spinner } from "../components/Loader";
+import { isMoney } from "../lib/invoiceMath";
 
 export interface AdminProduct {
   id: number;
@@ -30,9 +32,6 @@ interface Props {
   onCancel: () => void;
 }
 
-const input = "min-h-[44px] w-full rounded-lg border px-3 text-base";
-const MONEY = /^\d+(\.\d{1,2})?$/;
-const label = "mb-1 block text-sm font-medium";
 
 export function ProductForm({ product: initial, categories, onSaved, onChanged, onCancel }: Props) {
   const [product, setProduct] = useState<AdminProduct | undefined>(initial);
@@ -62,8 +61,8 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
     const e: Record<string, string> = {};
     if (!name.trim()) e.name = "Name is required.";
     if (!categoryId) e.category = "Choose a category.";
-    if (!MONEY.test(price.trim())) e.price = "Enter a valid price (up to 2 decimals).";
-    if (mrp.trim() !== "" && !MONEY.test(mrp.trim())) e.mrp = "Enter a valid MRP (up to 2 decimals).";
+    if (!isMoney(price.trim())) e.price = "Enter a valid price (up to 2 decimals).";
+    if (mrp.trim() !== "" && !isMoney(mrp.trim())) e.mrp = "Enter a valid MRP (up to 2 decimals).";
     else if (mrp.trim() !== "" && !e.price && Number(mrp) < Number(price)) e.mrp = "MRP must not be less than the price.";
     return e;
   }
@@ -93,7 +92,7 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
         ? await api.patch<AdminProduct>(`/api/admin/products/${product.id}`, body)
         : await api.post<AdminProduct>("/api/admin/products", body);
     } catch (err) {
-      setServerError(err instanceof ApiError ? err.message : "Could not save the product.");
+      setServerError(errorMessage(err, "Could not save the product."));
       setSaving(false);
       return;
     }
@@ -113,7 +112,7 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
         onChanged?.(saved);
       } catch (err) {
         setServerError(
-          `Product saved, but photo "${f.name}" failed: ${err instanceof ApiError ? err.message : "upload error"}`,
+          `Product saved, but photo "${f.name}" failed: ${errorMessage(err, "upload error")}`,
         );
         setUploading(null);
         setSaving(false);
@@ -135,7 +134,7 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
       setProduct(next);
       onChanged?.(next);
     } catch (err) {
-      setServerError(err instanceof ApiError ? err.message : "Could not remove photo.");
+      setServerError(errorMessage(err, "Could not remove photo."));
     }
     setRemoving(null);
   }
@@ -155,13 +154,13 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
       <h1 className="text-xl font-semibold">{product ? "Edit product" : "Add product"}</h1>
 
       <div>
-        <label htmlFor="pf-name" className={label}>Name</label>
-        <input id="pf-name" className={input} value={name} onChange={(e) => setName(e.target.value)} />
+        <label htmlFor="pf-name" className="field-label">Name</label>
+        <input id="pf-name" className="field-input" value={name} onChange={(e) => setName(e.target.value)} />
         {err("name")}
       </div>
       <div>
-        <label htmlFor="pf-cat" className={label}>Category</label>
-        <select id="pf-cat" className={input} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+        <label htmlFor="pf-cat" className="field-label">Category</label>
+        <select id="pf-cat" className="field-input" value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
           {categories.map((c) => (
             <option key={c.id} value={c.id}>{c.name}</option>
           ))}
@@ -169,31 +168,31 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
         {err("category")}
       </div>
       <div>
-        <label htmlFor="pf-brand" className={label}>Brand</label>
-        <input id="pf-brand" className={input} value={brand} onChange={(e) => setBrand(e.target.value)} />
+        <label htmlFor="pf-brand" className="field-label">Brand</label>
+        <input id="pf-brand" className="field-input" value={brand} onChange={(e) => setBrand(e.target.value)} />
       </div>
       <div>
-        <label htmlFor="pf-price" className={label}>Price (Rs)</label>
-        <input id="pf-price" inputMode="decimal" className={input} value={price} onChange={(e) => setPrice(e.target.value)} />
+        <label htmlFor="pf-price" className="field-label">Price (Rs)</label>
+        <input id="pf-price" inputMode="decimal" className="field-input" value={price} onChange={(e) => setPrice(e.target.value)} />
         {err("price")}
       </div>
       <div>
-        <label htmlFor="pf-mrp" className={label}>MRP (optional)</label>
-        <input id="pf-mrp" inputMode="decimal" className={input} value={mrp} onChange={(e) => setMrp(e.target.value)} />
+        <label htmlFor="pf-mrp" className="field-label">MRP (optional)</label>
+        <input id="pf-mrp" inputMode="decimal" className="field-input" value={mrp} onChange={(e) => setMrp(e.target.value)} />
         {err("mrp")}
       </div>
       <div>
-        <label htmlFor="pf-desc" className={label}>Description</label>
+        <label htmlFor="pf-desc" className="field-label">Description</label>
         <textarea id="pf-desc" rows={4} className="w-full rounded-lg border p-3 text-base" value={description} onChange={(e) => setDescription(e.target.value)} />
       </div>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className={label}>Specifications</legend>
+        <legend className="field-label">Specifications</legend>
         {specs.map((s, i) => (
           <div key={i} className="flex flex-col gap-2 sm:flex-row">
-            <input aria-label={`Spec name ${i + 1}`} placeholder="e.g. RAM" className={input} value={s.k}
+            <input aria-label={`Spec name ${i + 1}`} placeholder="e.g. RAM" className="field-input" value={s.k}
               onChange={(e) => setSpecs(specs.map((x, j) => (j === i ? { ...x, k: e.target.value } : x)))} />
-            <input aria-label={`Spec value ${i + 1}`} placeholder="e.g. 8 GB" className={input} value={s.v}
+            <input aria-label={`Spec value ${i + 1}`} placeholder="e.g. 8 GB" className="field-input" value={s.v}
               onChange={(e) => setSpecs(specs.map((x, j) => (j === i ? { ...x, v: e.target.value } : x)))} />
             <button type="button" className="min-h-[44px] rounded-lg border px-3" onClick={() => setSpecs(specs.filter((_, j) => j !== i))}>
               Remove row
@@ -206,7 +205,7 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
       </fieldset>
 
       <div>
-        <label htmlFor="pf-photos" className={label}>Photos</label>
+        <label htmlFor="pf-photos" className="field-label">Photos</label>
         {images.length > 0 && (
           <ul className="mb-2 flex flex-wrap gap-2">
             {images.map((im) => (

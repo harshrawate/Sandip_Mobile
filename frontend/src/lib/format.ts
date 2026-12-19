@@ -41,3 +41,8 @@ export function normalizePhone(raw: string): string | null {
   }
   return /^[6-9][0-9]{9}$/.test(s) ? s : null;
 }
+
+/** Today's calendar date in India, as YYYY-MM-DD (no UTC Date parsing involved). */
+export function todayIST(): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
+}
