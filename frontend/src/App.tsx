@@ -7,6 +7,7 @@ import { Dashboard } from "./admin/Dashboard";
 import { Employees } from "./admin/Employees";
 import { Login } from "./admin/Login";
 import { Products } from "./admin/Products";
+import { Stock } from "./admin/Stock";
 import { RequireRole } from "./auth/RequireRole";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { About } from "./pages/About";
@@ -41,7 +42,7 @@ export default function App() {
         <Route path="products" element={<Products />} />
         <Route path="bookings" element={<Bookings />} />
         <Route path="customers" element={<Customers />} />
-        <Route path="stock" element={<ComingSoon title="Stock" />} />
+        <Route path="stock" element={<Stock />} />
         <Route path="invoices" element={<ComingSoon title="Invoices" />} />
         <Route
           path="employees"

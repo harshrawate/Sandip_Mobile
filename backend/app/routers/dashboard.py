@@ -11,6 +11,7 @@ from app.deps import require_role
 from app.models.booking import BookingStatus, VisitBooking
 from app.models.catalog import Product
 from app.models.customer import Customer
+from app.models.stock import StockEntry
 from app.models.user import Role, User
 
 router = APIRouter(prefix="/api/admin/dashboard", tags=["admin-dashboard"])
@@ -59,7 +60,14 @@ def total_dues(db: Session) -> str:
 
 
 def stock_in_this_month(db: Session, month_start: datetime) -> str:
-    return _money(Decimal(0))
+    # month_start is the IST month start as a UTC instant; entry_date is a plain IST date.
+    first = month_start.astimezone(IST).date()
+    nxt = first.replace(year=first.year + 1, month=1) if first.month == 12 else first.replace(month=first.month + 1)
+    total = db.scalar(
+        select(func.coalesce(func.sum(StockEntry.quantity * StockEntry.unit_cost), 0))
+        .where(StockEntry.entry_date >= first, StockEntry.entry_date < nxt)
+    )
+    return _money(Decimal(total or 0))
 
 
 def invoices_this_month(db: Session, month_start: datetime) -> str:
