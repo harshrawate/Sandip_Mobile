@@ -1,0 +1,9 @@
+node_modules/
+__pycache__/
+.venv/
+.env
+.superpowers/
+backend/uploads/
+frontend/dist/
+*.pyc
+.pytest_cache/
