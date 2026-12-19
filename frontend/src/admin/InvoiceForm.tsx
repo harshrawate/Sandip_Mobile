@@ -19,6 +19,9 @@ function todayIST(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 }
 
+const MAX_QTY = 100000;
+const MAX_PAISE = 999999999999n; // 9,999,999,999.99, the largest amount the backend stores
+const qtyOk = (v: string) => /^\d+$/.test(v) && v.length <= 6 && Number(v) > 0 && Number(v) <= MAX_QTY;
 const isBlank = (r: Row) => !r.description.trim() && !r.unit_price.trim();
 const rateOf = (r: Row) => (r.gst === "custom" ? r.custom.trim() : r.gst);
 const newRow = (key: number): Row => ({ key, description: "", quantity: "1", unit_price: "", gst: "0", custom: "" });
@@ -39,7 +42,7 @@ function CustomerPicker({ value, onChange }: { value: Customer | null; onChange:
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (!q.trim()) { setResults([]); return; }
+    if (!q.trim()) { setResults([]); setLoading(false); return; }
     let cancelled = false;
     setLoading(true);
     const t = setTimeout(() => {
@@ -125,13 +128,15 @@ export function InvoiceForm() {
   }, []);
 
   const used = rows.filter((r) => !isBlank(r));
-  const valid = used.filter((r) => toPaise(r.unit_price) !== null && /^\d+$/.test(r.quantity) && Number(r.quantity) > 0 && rateHundredths(rateOf(r)) !== null);
+  const valid = used.filter((r) => toPaise(r.unit_price) !== null && qtyOk(r.quantity) && rateHundredths(rateOf(r)) !== null);
   const t = computeTotals(
     valid.map((r) => ({ quantity: Number(r.quantity), unitPaise: toPaise(r.unit_price)!, rateHundredths: rateHundredths(rateOf(r))! })),
     0n,
   );
   const disc = toPaise(discount.trim() || "0") ?? 0n;
-  const total = t.subtotal + t.tax - disc;
+  const rawTotal = t.subtotal + t.tax - disc;
+  const overDiscount = rawTotal < 0n;
+  const total = overDiscount ? 0n : rawTotal;
   const paidP = toPaise(paid.trim() || "0") ?? 0n;
   const balance = total > paidP ? total - paidP : 0n;
 
@@ -145,10 +150,13 @@ export function InvoiceForm() {
     for (const [i, r] of rows.filter((x) => !isBlank(x)).entries()) {
       const n = i + 1;
       if (!r.description.trim()) return `Item ${n}: enter a description.`;
-      if (!/^\d+$/.test(r.quantity) || Number(r.quantity) <= 0) return `Item ${n}: quantity must be a whole number above 0.`;
-      if (toPaise(r.unit_price) === null) return `Item ${n}: price must be an amount like 500 or 500.50.`;
+      if (!qtyOk(r.quantity)) return `Item ${n}: quantity must be a whole number from 1 to ${MAX_QTY}.`;
+      const price = toPaise(r.unit_price);
+      if (price === null) return `Item ${n}: price must be an amount like 500 or 500.50.`;
+      if (price > MAX_PAISE) return `Item ${n}: price is too large.`;
       if (rateHundredths(rateOf(r)) === null) return `Item ${n}: GST % must be between 0 and 100 with at most 2 decimals.`;
     }
+    if (t.subtotal + t.tax > MAX_PAISE) return "The invoice amount is too large.";
     if (discount.trim() && toPaise(discount) === null) return "Discount must be an amount like 50 or 50.50.";
     if (paid.trim() && toPaise(paid) === null) return "Amount paid must be an amount like 500 or 500.50.";
     if (disc > t.subtotal + t.tax) return "Discount cannot be more than the subtotal plus GST.";
@@ -254,6 +262,8 @@ export function InvoiceForm() {
         {line("Paid", "t-paid", paidP)}
         <div className="flex justify-between font-medium"><span>Balance due</span><span data-testid="t-balance">{money(balance)}</span></div>
       </section>
+
+      {overDiscount && <p role="status" className="text-sm text-red-600">Discount is more than the subtotal plus GST.</p>}
 
       <label className="flex min-h-[44px] items-center gap-3">
         <input type="checkbox" className="h-5 w-5" checked={addDues} onChange={(e) => setAddDues(e.target.checked)} />

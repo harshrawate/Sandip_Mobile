@@ -19,12 +19,17 @@ export function InvoiceDetail() {
   const [notice, setNotice] = useState("");
   const [pdfBusy, setPdfBusy] = useState(false);
   const [shareBusy, setShareBusy] = useState(false);
+  const [shareFailed, setShareFailed] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [cancelling, setCancelling] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
     setInv(null);
+    setError("");
+    setNotice("");
+    setShareFailed(false);
+    setConfirming(false);
     api.get<InvoiceDetailData>(`/api/admin/invoices/${id}`)
       .then((d) => { if (!cancelled) setInv(d); })
       .catch((e) => { if (!cancelled) setError(e instanceof ApiError && e.status === 404 ? "Invoice not found." : "Could not load the invoice."); });
@@ -37,6 +42,7 @@ export function InvoiceDetail() {
   const pdfPath = `/api/admin/invoices/${inv.id}/pdf`;
   const balance = balanceDue(inv.total, inv.amount_paid);
   const cancelled = inv.status === "cancelled";
+  // The backend always stores customer phones as 10 digits (normalize_phone), so prefix the India code.
   const phone = `91${inv.customer_phone}`;
   const text = `Invoice ${inv.number} from ${SHOP_NAME}: total ${m(inv.total)}, paid ${m(inv.amount_paid)}, balance due ${m(balance)}. Thank you!`;
   const waHref = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
@@ -64,13 +70,15 @@ export function InvoiceDetail() {
   async function share() {
     if (shareBusy) return;
     setShareBusy(true);
+    setShareFailed(false);
     setError("");
     try {
       const file = new File([await api.getBlob(pdfPath)], `${inv!.number}.pdf`, { type: "application/pdf" });
       if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: inv!.number, text });
       else await navigator.share({ title: inv!.number, text });
     } catch (e) {
-      if (!(e instanceof DOMException && e.name === "AbortError")) window.open(waHref, "_blank", "noopener");
+      // No window.open here: after an await, popup blockers would swallow it. Show a real link instead.
+      if (!(e instanceof DOMException && e.name === "AbortError")) setShareFailed(true);
     }
     setShareBusy(false);
   }
@@ -130,6 +138,12 @@ export function InvoiceDetail() {
       </div>
 
       {error && <p role="alert" className="mt-3 text-red-600">{error}</p>}
+      {shareFailed && (
+        <p role="status" className="mt-3">
+          Could not open the share sheet.{" "}
+          <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[44px] items-center text-blue-700 underline">Share on WhatsApp</a>
+        </p>
+      )}
       {notice && <p role="status" className="mt-3 text-green-700">{notice}</p>}
 
       <div className="mt-4 flex flex-wrap gap-2">

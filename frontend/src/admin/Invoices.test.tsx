@@ -42,3 +42,25 @@ describe("Invoices", () => {
       expect(api.get).toHaveBeenLastCalledWith("/api/admin/invoices?status=cancelled&q=ravi&date_from=2026-12-01"));
   });
 });
+
+describe("Invoices edge cases", () => {
+  it("rejects_inverted_date_range_without_fetching", async () => {
+    render(<MemoryRouter><Invoices /></MemoryRouter>);
+    await screen.findByText("INV-0001");
+    const calls = vi.mocked(api.get).mock.calls.length;
+    fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-12-20" } });
+    fireEvent.change(screen.getByLabelText("To date"), { target: { value: "2026-12-01" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent(/From date/);
+    expect(vi.mocked(api.get).mock.calls.length).toBeLessThanOrEqual(calls + 1); // never fetches the inverted range
+    expect(vi.mocked(api.get)).not.toHaveBeenCalledWith(expect.stringContaining("date_to=2026-12-01"));
+  });
+
+  it("clears_stale_list_on_error", async () => {
+    render(<MemoryRouter><Invoices /></MemoryRouter>);
+    await screen.findByText("INV-0001");
+    vi.mocked(api.get).mockRejectedValue(new Error("x"));
+    fireEvent.click(screen.getByRole("button", { name: "Active" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Could not load/);
+    expect(screen.queryByText("INV-0001")).not.toBeInTheDocument();
+  });
+});

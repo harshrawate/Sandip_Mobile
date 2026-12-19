@@ -79,3 +79,17 @@ describe("InvoiceDetail", () => {
     expect(decodeURIComponent(href)).toContain("1,180.00");
   });
 });
+
+describe("InvoiceDetail share failure", () => {
+  it("share_failure_shows_whatsapp_link_without_window_open", async () => {
+    vi.mocked(api.getBlob).mockResolvedValue(new Blob(["%PDF"]));
+    Object.defineProperty(navigator, "share", { value: vi.fn().mockRejectedValue(new Error("nope")), configurable: true });
+    const open = vi.spyOn(window, "open").mockReturnValue(null);
+    mount();
+    await screen.findByText("INV-0005");
+    fireEvent.click(screen.getByRole("button", { name: "Share" }));
+    const link = await screen.findByRole("link", { name: "Share on WhatsApp" });
+    expect(link.getAttribute("href")).toContain("https://wa.me/919876543210?text=");
+    expect(open).not.toHaveBeenCalled();
+  });
+});

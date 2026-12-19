@@ -35,7 +35,10 @@ export function Invoices() {
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
 
+  const badRange = !!from && !!to && from > to;
+
   useEffect(() => {
+    if (badRange) return;
     let cancelled = false;
     setLoading(true);
     const t = setTimeout(() => {
@@ -47,10 +50,10 @@ export function Invoices() {
       const qs = p.toString();
       api.get<InvoiceSummary[]>(`/api/admin/invoices${qs ? `?${qs}` : ""}`)
         .then((l) => { if (!cancelled) { setList(l); setError(""); setLoading(false); } })
-        .catch(() => { if (!cancelled) { setError("Could not load invoices."); setLoading(false); } });
+        .catch(() => { if (!cancelled) { setList(null); setError("Could not load invoices."); setLoading(false); } });
     }, q ? 250 : 0);
     return () => { cancelled = true; clearTimeout(t); };
-  }, [status, q, from, to]);
+  }, [status, q, from, to, badRange]);
 
   return (
     <div className="p-4">
@@ -69,6 +72,7 @@ export function Invoices() {
         <input aria-label="From date" type="date" className="min-h-[44px] w-full rounded-lg border px-3 text-base" value={from} onChange={(e) => setFrom(e.target.value)} />
         <input aria-label="To date" type="date" className="min-h-[44px] w-full rounded-lg border px-3 text-base" value={to} onChange={(e) => setTo(e.target.value)} />
       </div>
+      {badRange && <p role="alert" className="text-red-600">The From date must be on or before the To date.</p>}
       {error && <p role="alert" className="text-red-600">{error}</p>}
       {list === null && !error && <SkeletonRows count={4} />}
       {list !== null && loading && !error && <InlineLoader label="Updating list" />}

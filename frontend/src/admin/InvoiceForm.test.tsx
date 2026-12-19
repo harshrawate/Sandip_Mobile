@@ -131,3 +131,43 @@ describe("InvoiceForm", () => {
     expect(screen.getByRole("button", { name: "Create invoice" })).not.toBeDisabled();
   });
 });
+
+describe("InvoiceForm edge cases", () => {
+  it("huge_quantity_does_not_crash_and_is_blocked", async () => {
+    mount();
+    await pickCustomer();
+    fillItem("9".repeat(400), "10");
+    expect(total()).toHaveTextContent("₹0.00");
+    fireEvent.click(screen.getByRole("button", { name: "Create invoice" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/quantity/i);
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("blocks_amount_over_cap", async () => {
+    mount();
+    await pickCustomer();
+    fillItem("100000", "99999999");
+    fireEvent.click(screen.getByRole("button", { name: "Create invoice" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(/too large/i);
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
+  it("over_discount_shows_warning_and_no_negative_total", () => {
+    mount();
+    fillItem("1", "100");
+    fireEvent.change(screen.getByLabelText("Discount"), { target: { value: "150" } });
+    expect(screen.getByText(/Discount is more than/)).toBeInTheDocument();
+    expect(total()).toHaveTextContent("₹0.00");
+  });
+
+  it("customer_search_spinner_clears_when_query_cleared", async () => {
+    vi.mocked(api.get).mockImplementation(((url: string) =>
+      url.startsWith("/api/admin/customers") ? new Promise(() => {}) : Promise.resolve([])) as never);
+    mount();
+    const box = screen.getByLabelText("Search customers");
+    fireEvent.change(box, { target: { value: "rav" } });
+    expect(await screen.findByText("Searching", {}, { timeout: 2000 })).toBeInTheDocument();
+    fireEvent.change(box, { target: { value: "" } });
+    await waitFor(() => expect(screen.queryByText("Searching")).not.toBeInTheDocument());
+  });
+});
