@@ -29,3 +29,9 @@ def test_normalize_keeps_genuine_ten_digits_starting_91():
 def test_normalize_rejects_non_ascii_digits_letters_other_country(raw):
     with pytest.raises(ValueError):
         normalize_phone(raw)
+
+
+@pytest.mark.parametrize("raw", ["0098765 43210", "009876543210"])
+def test_normalize_rejects_00_prefix_without_91(raw):
+    with pytest.raises(ValueError):
+        normalize_phone(raw)

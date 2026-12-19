@@ -11,8 +11,9 @@ def normalize_phone(raw: str) -> str:
         s = s[2:]
     elif s.startswith("00"):
         s = s[2:]
-        if s.startswith("91") and len(s) == 12:
-            s = s[2:]
+        if not s.startswith("91"):
+            raise ValueError("Invalid phone number")
+        s = s[2:]
     elif s.startswith("91") and len(s) == 12:
         s = s[2:]
     elif s.startswith("0"):
