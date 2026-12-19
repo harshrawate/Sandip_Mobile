@@ -1,8 +1,11 @@
 import { Route, Routes } from "react-router-dom";
 import { AdminLayout } from "./admin/AdminLayout";
 import { ComingSoon } from "./admin/ComingSoon";
+import { Bookings } from "./admin/Bookings";
 import { Dashboard } from "./admin/Dashboard";
+import { Employees } from "./admin/Employees";
 import { Login } from "./admin/Login";
+import { Products } from "./admin/Products";
 import { RequireRole } from "./auth/RequireRole";
 import { PublicLayout } from "./layouts/PublicLayout";
 import { About } from "./pages/About";
@@ -34,8 +37,8 @@ export default function App() {
         }
       >
         <Route index element={<Dashboard />} />
-        <Route path="products" element={<ComingSoon title="Products" />} />
-        <Route path="bookings" element={<ComingSoon title="Bookings" />} />
+        <Route path="products" element={<Products />} />
+        <Route path="bookings" element={<Bookings />} />
         <Route path="customers" element={<ComingSoon title="Customers" />} />
         <Route path="stock" element={<ComingSoon title="Stock" />} />
         <Route path="invoices" element={<ComingSoon title="Invoices" />} />
@@ -43,7 +46,7 @@ export default function App() {
           path="employees"
           element={
             <RequireRole roles={["admin"]}>
-              <ComingSoon title="Employees" />
+              <Employees />
             </RequireRole>
           }
         />
