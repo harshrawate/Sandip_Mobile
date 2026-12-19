@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta, timezone
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends
@@ -7,17 +7,16 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.db import get_session
-from app.deps import require_role
+from app.deps import require_staff
 from app.models.booking import BookingStatus, VisitBooking
 from app.models.catalog import Product
 from app.models.customer import Customer
 from app.models.invoice import Invoice, InvoiceStatus
 from app.models.stock import StockEntry
-from app.models.user import Role, User
+from app.models.user import User
 
 router = APIRouter(prefix="/api/admin/dashboard", tags=["admin-dashboard"])
 
-_staff = require_role(Role.admin, Role.employee)
 
 IST = timezone(timedelta(hours=5, minutes=30))  # India has no DST
 
@@ -48,7 +47,7 @@ def ist_bounds(now: datetime) -> tuple[datetime, datetime]:
     """Start of the IST day and IST month containing `now`, as UTC instants."""
     day_start = now.astimezone(IST).replace(hour=0, minute=0, second=0, microsecond=0)
     month_start = day_start.replace(day=1)
-    return day_start.astimezone(timezone.utc), month_start.astimezone(timezone.utc)
+    return day_start.astimezone(UTC), month_start.astimezone(UTC)
 
 
 def _money(value: Decimal) -> str:
@@ -82,7 +81,7 @@ def invoices_this_month(db: Session, month_start: datetime) -> str:
 
 
 @router.get("", response_model=DashboardOut)
-def dashboard(db: Session = Depends(get_session), _: User = Depends(_staff)):
+def dashboard(db: Session = Depends(get_session), _: User = Depends(require_staff)):
     day_start, month_start = ist_bounds(now_ist())
 
     today = db.scalar(

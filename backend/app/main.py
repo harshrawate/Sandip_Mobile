@@ -3,14 +3,25 @@ from pathlib import Path
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
-
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
 from app.config import settings
 from app.limiter import limiter
 from app.pagination import TOTAL_HEADER
-from app.routers import auth, bookings, categories, customers, dashboard, employees, invoices, offers, products, shop_profile, stock
+from app.routers import (
+    auth,
+    bookings,
+    categories,
+    customers,
+    dashboard,
+    employees,
+    invoices,
+    offers,
+    products,
+    shop_profile,
+    stock,
+)
 
 app = FastAPI(title=settings.shop_name)
 app.state.limiter = limiter

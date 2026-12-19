@@ -150,6 +150,7 @@ def test_password_reset_revokes_existing_tokens(client, make_user, auth_header):
 
 def test_tokens_carry_tv_claim_and_missing_claim_means_zero():
     import jwt as pyjwt
+
     from app.config import settings
     from app.security import create_token, decode_claims
     assert decode_claims(create_token(5, "access", 3), "access") == (5, 3)

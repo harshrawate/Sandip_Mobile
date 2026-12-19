@@ -1,12 +1,12 @@
 import threading
-from datetime import date, datetime, timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 
 import pytest
 
 from app.models.audit import AuditLog
 from app.models.customer import Customer
-from app.models.invoice import Invoice, InvoiceStatus
+from app.models.invoice import Invoice
 from app.models.user import Role
 from app.routers import dashboard, invoices
 
