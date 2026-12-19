@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { SHOP_NAME } from "../shopConfig";
 
@@ -17,6 +17,7 @@ function shopActive(pathname: string) {
 export function Navbar() {
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
+  const btnRef = useRef<HTMLButtonElement>(null);
 
   const isActive = (to: string) =>
     to === "/" ? pathname === "/" : to === "/shop" ? shopActive(pathname) : pathname === to || pathname.startsWith(`${to}/`);
@@ -25,7 +26,11 @@ export function Navbar() {
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      btnRef.current?.focus();
+    };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
@@ -37,6 +42,7 @@ export function Navbar() {
           {SHOP_NAME}
         </Link>
         <button
+          ref={btnRef}
           type="button"
           aria-label="Menu"
           aria-expanded={open}
@@ -58,6 +64,7 @@ export function Navbar() {
               <li key={l.to}>
                 <Link
                   to={l.to}
+                  onClick={() => setOpen(false)}
                   aria-current={isActive(l.to) ? "page" : undefined}
                   className={`tap w-full justify-start rounded-lg px-3 font-medium md:w-auto ${
                     isActive(l.to)
