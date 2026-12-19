@@ -5,7 +5,7 @@ import type { Category as Cat, Product } from "../api/catalog";
 import { FilterSheet, type Filters } from "../components/FilterSheet";
 import { ProductCard, ProductGridSkeleton } from "../components/ProductCard";
 
-export function Category() {
+export function Category({ title: pageTitle }: { title?: string } = {}) {
   const { categorySlug } = useParams();
   const [sp, setSp] = useSearchParams();
   const q = sp.get("q") ?? "";
@@ -73,7 +73,7 @@ export function Category() {
     setShowFilters(false);
   }
 
-  const heading = categorySlug ? title || "Products" : q ? `Results for "${q}"` : "All products";
+  const heading = categorySlug ? title || "Products" : pageTitle ? pageTitle : q ? `Results for "${q}"` : "All products";
 
   return (
     <section>
