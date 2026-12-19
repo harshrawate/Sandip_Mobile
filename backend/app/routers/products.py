@@ -50,6 +50,10 @@ def _unique_slug(db: Session, name: str, exclude_id: int | None = None) -> str:
         n += 1
 
 
+def _esc(v: str) -> str:
+    return v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+
+
 def _base_query():
     return select(Product).options(selectinload(Product.images))
 
@@ -81,10 +85,11 @@ def list_products(
     if category:
         stmt = stmt.join(Category, Category.id == Product.category_id).where(Category.slug == category)
     if q:
-        like = f"%{q}%"
-        stmt = stmt.where(or_(Product.name.ilike(like), Product.brand.ilike(like)))
+        like = f"%{_esc(q)}%"
+        stmt = stmt.where(or_(Product.name.ilike(like, escape="\\"),
+                              Product.brand.ilike(like, escape="\\")))
     if brand:
-        stmt = stmt.where(Product.brand.ilike(brand))
+        stmt = stmt.where(Product.brand.ilike(_esc(brand), escape="\\"))
     if min_price is not None:
         stmt = stmt.where(Product.price >= min_price)
     if max_price is not None:
@@ -127,7 +132,8 @@ def create_product(body: ProductCreate, db: Session = Depends(get_session), user
 def update_product(product_id: int, body: ProductUpdate, db: Session = Depends(get_session),
                    user: User = Depends(_staff)):
     p = _get(db, product_id)
-    data = body.model_dump(exclude_unset=True)
+    data = {k: v for k, v in body.model_dump(exclude_unset=True).items()
+            if v is not None or k == "mrp"}
     if data.get("category_id") is not None:
         _check_category(db, data["category_id"])
     new_price = data.get("price", p.price)

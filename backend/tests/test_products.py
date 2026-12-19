@@ -156,3 +156,30 @@ def test_image_upload_order_serve_and_delete(client, cat, add_product, make_user
 
 def test_categories_list(client, cat, cat2):
     assert [c["slug"] for c in client.get("/api/categories").json()] == ["mobiles", "accessories"]
+
+
+def test_patch_null_price_ignored(client, cat, add_product, make_user, auth_header):
+    p = add_product(cat, price="100.00")
+    r = client.patch(f"/api/admin/products/{p.id}", json={"price": None, "name": "N"},
+                     headers=auth_header(make_user(Role.admin)))
+    assert r.status_code == 200
+    assert r.json()["price"] == "100.00"
+
+
+def test_like_wildcards_escaped(client, cat, add_product):
+    add_product(cat, name="Plain")
+    add_product(cat, name="100% Cotton")
+    assert client.get("/api/products", params={"q": "%"}).json()[0]["name"] == "100% Cotton"
+    assert len(client.get("/api/products", params={"q": "%"}).json()) == 1
+    assert client.get("/api/products", params={"q": "_"}).json() == []
+    assert client.get("/api/products", params={"brand": "%"}).json() == []
+
+
+def test_delete_product_removes_image_files(client, cat, add_product, make_user, auth_header, upload_dir):
+    p = add_product(cat)
+    admin = auth_header(make_user(Role.admin))
+    client.post(f"/api/admin/products/{p.id}/images", headers=admin,
+                files={"file": ("a.png", _png_bytes(), "image/png")})
+    assert len(list(Path(upload_dir).glob("*.webp"))) == 1
+    assert client.delete(f"/api/admin/products/{p.id}", headers=admin).status_code == 204
+    assert list(Path(upload_dir).iterdir()) == []

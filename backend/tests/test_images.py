@@ -42,3 +42,24 @@ def test_small_image_not_upscaled(tmp_path):
     name = save_image(UploadFile(file=_png(300), filename="a.png"), tmp_path)
     with Image.open(tmp_path / name) as img:
         assert img.width == 300
+
+
+def test_oversized_pixel_dimensions_rejected(tmp_path):
+    buf = io.BytesIO()
+    Image.new("1", (7000, 7000)).save(buf, "PNG")
+    buf.seek(0)
+    with pytest.raises(ValueError):
+        save_image(UploadFile(file=buf, filename="bomb.png"), tmp_path)
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_exif_orientation_applied(tmp_path):
+    img = Image.new("RGB", (100, 40), "red")
+    exif = Image.Exif()
+    exif[0x0112] = 6
+    buf = io.BytesIO()
+    img.save(buf, "JPEG", exif=exif)
+    buf.seek(0)
+    name = save_image(UploadFile(file=buf, filename="p.jpg"), tmp_path)
+    with Image.open(tmp_path / name) as out:
+        assert (out.width, out.height) == (40, 100)

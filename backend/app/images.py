@@ -3,10 +3,11 @@ import uuid
 from pathlib import Path
 
 from fastapi import UploadFile
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_WIDTH = 1200
+MAX_PIXELS = 40_000_000
 
 
 def save_image(upload: UploadFile, dest_dir: Path) -> str:
@@ -19,9 +20,14 @@ def save_image(upload: UploadFile, dest_dir: Path) -> str:
         raise ValueError("Image too large (max 5 MB)")
     try:
         with Image.open(io.BytesIO(data)) as probe:
-            probe.verify()
+            too_big = probe.width * probe.height > MAX_PIXELS
+            if not too_big:
+                probe.verify()
+        if too_big:
+            raise ValueError("Image dimensions too large")
         img = Image.open(io.BytesIO(data))
         img.load()
+        img = ImageOps.exif_transpose(img)
     except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
         raise ValueError("File is not a valid image")
     if img.width > MAX_WIDTH:
