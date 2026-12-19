@@ -61,12 +61,16 @@ describe("Navbar", () => {
     const btn = screen.getByRole("button", { name: /menu/i });
     await user.click(btn);
     expect(btn).toHaveAttribute("aria-expanded", "true");
+    const menu = document.getElementById("main-menu")!;
+    within(menu).getByRole("link", { name: "Shop" }).focus();
+    expect(btn).not.toHaveFocus();
     await user.keyboard("{Escape}");
     expect(btn).toHaveAttribute("aria-expanded", "false");
     expect(btn).toHaveFocus();
   });
 
-  it("closes_menu_on_browser_back", async () => {
+  // Covers the pathname effect (history change), not the link onClick handler.
+  it("closes_menu_on_pathname_change_via_history_back", async () => {
     const user = userEvent.setup();
     setup("/about");
     await user.click(desktop().getByRole("link", { name: "Shop" }));
