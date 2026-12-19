@@ -56,8 +56,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setUser(t.user as User);
       })
       .catch((e) => {
-        // Only a rejected token ends the session. Offline or a 5xx keeps the refresh token for a retry.
-        if (e instanceof ApiError && e.status < 500) logout();
+        // Only a rejected token ends the session. Offline, 429 or 5xx keeps the refresh token for a retry.
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) logout();
         else setRestoreFailed(true);
       })
       .finally(() => setLoading(false));
