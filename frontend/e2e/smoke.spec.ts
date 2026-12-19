@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 // Needs data: at least one product and an admin account.
@@ -62,4 +63,8 @@ test("guest books a visit, admin handles it and invoices a customer", async ({ p
     page.getByRole("button", { name: "Download PDF" }).click(),
   ]);
   expect(download.suggestedFilename()).toMatch(/\.pdf$/i);
+  const file = await download.path();
+  const bytes = readFileSync(file);
+  expect(bytes.subarray(0, 4).toString()).toBe("%PDF");
+  expect(bytes.length).toBeGreaterThan(1000);
 });

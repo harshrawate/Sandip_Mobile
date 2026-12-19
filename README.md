@@ -50,7 +50,7 @@ E2E_BASE_URL=http://localhost:5173 npx playwright test      # dev servers
 Against the docker stack, seed demo data into a throwaway stack only (never production):
 
 ```bash
-docker compose exec -e APP_ENV=development backend python scripts/seed_demo.py
+docker compose exec -e APP_ENV=development backend python -m scripts.seed_demo
 E2E_BASE_URL=http://localhost:8080 npx playwright test
 ```
 
@@ -66,7 +66,8 @@ Services: `db` (Postgres 16), `backend` (runs `alembic upgrade head`, then uvico
    - `JWT_SECRET`: at least 32 bytes of randomness, e.g.
      `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
      The backend refuses to start in production with a short or placeholder secret.
-   - `POSTGRES_PASSWORD`: a strong password.
+   - `POSTGRES_PASSWORD`: a strong password using letters and digits only. It is embedded in the
+     database URL, so symbols such as `@ : / #` break it. Compose refuses to start while it is empty.
    - `SHOP_NAME`, `SHOP_ADDRESS`, `SHOP_PHONE`, `SHOP_GSTIN` (printed on invoices).
 2. Set the public shop details (see "Shop details" below), then build and start:
    ```bash
@@ -77,13 +78,15 @@ Services: `db` (Postgres 16), `backend` (runs `alembic upgrade head`, then uvico
    ```bash
    docker compose exec backend python -m scripts.seed_admin --email owner@yourshop.in --name "Owner" --password '<strong password>'
    ```
-   Running it again for the same email resets that admin's password.
+   Running it again for the same email resets that admin's password. The password lands in your shell
+   history; clear that entry afterwards (or change the password from the app).
 4. Log in at `/admin/login`, then add employees from the Employees screen.
 
 **Never run `seed_demo` in production.** It refuses when `APP_ENV=production`, but if the database
-ever received demo data, delete the demo users `admin@demo.local` and `staff@demo.local`
-(Employees screen, or `docker compose exec db psql -U shop shop -c "delete from users where email in ('admin@demo.local','staff@demo.local')"`;
-if that fails on foreign keys, deactivate them in the Employees screen instead) and remove demo products.
+ever received demo data, remove access for the demo users `admin@demo.local` and `staff@demo.local`:
+deactivate them in the Employees screen (and set a new random password for any you keep). Deleting
+the rows normally fails because `audit_log.user_id` references them, so deactivation is the supported path.
+Also delete the demo products from the Products screen.
 
 ### Shop details
 
@@ -100,7 +103,8 @@ if that fails on foreign keys, deactivate them in the Employees screen instead) 
 The stack serves plain HTTP. Put it behind HTTPS before real use: login tokens and customer data
 travel over it, and the PWA install and service worker require HTTPS (except on localhost).
 Simplest: run Caddy or an nginx/Traefik reverse proxy on the host with a Let's Encrypt certificate,
-forwarding to `localhost:8080` and passing `X-Forwarded-Proto`; or put the site behind Cloudflare.
+forwarding to `localhost:8080` and passing `X-Forwarded-Proto`. Add the `Strict-Transport-Security`
+header (HSTS) there, not in this stack, which serves plain HTTP; or put the site behind Cloudflare.
 
 ### Backups
 
@@ -117,6 +121,7 @@ docker compose cp backend:/data/uploads ./backup-uploads-$(date +%F)
 
 Restore the database with `gunzip -c backup-db-DATE.sql.gz | docker compose exec -T db psql -U shop shop`
 into an empty database, and copy the uploads folder back with `docker compose cp ./backup-uploads-DATE/. backend:/data/uploads`.
+Take the database dump and the uploads copy at the same time so product photos match the records.
 Copy backups off the server.
 
 ### Updating

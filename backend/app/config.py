@@ -1,4 +1,4 @@
-from pydantic import model_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -14,6 +14,13 @@ class Settings(BaseSettings):
     upload_dir: str = "uploads"
     app_env: str = "development"
     cors_origins: list[str] = ["http://localhost:5173"]
+
+    @field_validator("app_env")
+    @classmethod
+    def _normalise_env(cls, v: str) -> str:
+        # Only an explicit dev/test value is non-production, so "Production" or "prod" cannot bypass the guards.
+        v = v.strip().lower()
+        return v if v in {"development", "dev", "test"} else "production"
 
     @model_validator(mode="after")
     def _require_strong_secret_in_production(self):
