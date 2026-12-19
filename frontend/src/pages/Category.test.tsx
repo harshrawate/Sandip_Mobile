@@ -1,0 +1,56 @@
+import { render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { MemoryRouter, Route, Routes } from "react-router-dom";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { api } from "../api/client";
+import type { Product } from "../api/catalog";
+import { Category } from "./Category";
+
+vi.mock("../api/client", async (orig) => {
+  const actual = await orig<typeof import("../api/client")>();
+  return { ...actual, api: { get: vi.fn(), post: vi.fn() } };
+});
+
+const get = api.get as unknown as ReturnType<typeof vi.fn>;
+
+const mk = (id: number, name: string, brand: string, price: string): Product => ({
+  id, category_id: 1, name, slug: `p${id}`, brand, price, mrp: null, description: "",
+  specs: {}, is_available: true, is_featured: false, created_at: "", images: [],
+});
+
+beforeEach(() => {
+  get.mockReset();
+  get.mockImplementation(async (path: string) => {
+    if (path.startsWith("/api/categories"))
+      return [{ id: 1, name: "Mobiles", slug: "mobiles", sort_order: 1 }];
+    return [mk(1, "Phone A", "Acme", "10000.00"), mk(2, "Phone B", "Zed", "20000.00")];
+  });
+});
+
+describe("Category", () => {
+  it("renders_two_column_grid_and_applies_filter_from_sheet", async () => {
+    render(
+      <MemoryRouter initialEntries={["/c/mobiles"]}>
+        <Routes>
+          <Route path="/c/:categorySlug" element={<Category />} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    const grid = await screen.findByTestId("product-grid");
+    expect(grid.className).toContain("grid-cols-2");
+    expect(within(grid).getAllByRole("link")).toHaveLength(2);
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /filter/i }));
+    await user.selectOptions(screen.getByLabelText(/sort by/i), "price_asc");
+    await user.type(screen.getByLabelText(/min price/i), "5000");
+    await user.click(screen.getByRole("button", { name: /apply/i }));
+
+    await waitFor(() => {
+      const calls = get.mock.calls.map((c) => c[0] as string);
+      expect(
+        calls.some((p) => p.includes("category=mobiles") && p.includes("sort=price_asc") && p.includes("min_price=5000")),
+      ).toBe(true);
+    });
+  });
+});
