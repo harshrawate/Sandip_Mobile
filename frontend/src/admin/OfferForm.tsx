@@ -66,7 +66,14 @@ export function OfferForm({ offer, onSaved, onCancel }: {
         if (file) {
           const fd = new FormData();
           fd.append("file", file);
-          saved = await api.post<AdminOffer>(`/api/admin/offers/${offer.id}/image`, fd);
+          try {
+            saved = await api.post<AdminOffer>(`/api/admin/offers/${offer.id}/image`, fd);
+          } catch (err) {
+            throw new ApiError(
+              err instanceof ApiError ? err.status : 0,
+              `Your other changes were saved, but the new image failed: ${err instanceof ApiError ? err.message : "upload error"}`,
+            );
+          }
         }
       } else {
         const fd = new FormData();
@@ -103,7 +110,7 @@ export function OfferForm({ offer, onSaved, onCancel }: {
       </div>
       <div>
         <label htmlFor="of-title" className={label}>Title</label>
-        <input id="of-title" maxLength={200} className={input} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input id="of-title" maxLength={80} className={input} value={title} onChange={(e) => setTitle(e.target.value)} />
         {err("title")}
       </div>
       <div>

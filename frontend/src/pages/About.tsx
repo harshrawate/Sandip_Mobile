@@ -11,27 +11,35 @@ function initials(name: string) {
 }
 
 function OwnerCard({ owner, phone, whatsapp }: { owner: Owner; phone: string; whatsapp: string }) {
-  const btn = "tap w-full rounded-xl px-4 font-medium sm:w-auto";
+  const btn = "tap min-h-[52px] w-full rounded-xl px-6 text-lg font-semibold sm:w-auto";
   return (
-    <section aria-label="Owner" data-testid="owner-card" className="card flex flex-col items-center gap-4 text-center sm:flex-row sm:items-start sm:text-left">
-      {owner.photoUrl ? (
-        <img src={owner.photoUrl} alt={owner.name} width={112} height={112} className="h-28 w-28 shrink-0 rounded-full object-cover" />
-      ) : (
-        <div
-          data-testid="owner-initials"
-          aria-hidden="true"
-          className="flex h-28 w-28 shrink-0 items-center justify-center rounded-full bg-brand-100 text-3xl font-bold text-brand-700"
-        >
-          {initials(owner.name)}
-        </div>
-      )}
-      <div className="min-w-0 flex-1 space-y-2">
-        <div>
-          <h2 className="text-lg font-bold">{owner.name}</h2>
-          <p className="text-sm text-gray-600">{owner.role}</p>
-        </div>
-        {owner.message && <p className="whitespace-pre-line break-words">{owner.message}</p>}
-        <div className="flex flex-col gap-2 pt-1 sm:flex-row">
+    <section
+      aria-label="Owner"
+      data-testid="owner-card"
+      className="overflow-hidden rounded-2xl border border-brand-200 bg-brand-50 p-5 shadow-sm md:grid md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] md:items-center md:gap-8 md:p-8"
+    >
+      <div className="mx-auto w-[68%] max-w-[320px] md:w-full md:max-w-[420px]">
+        {owner.photoUrl ? (
+          <img
+            src={owner.photoUrl}
+            alt={owner.name}
+            className="aspect-[4/5] w-full rounded-2xl object-cover shadow-md"
+          />
+        ) : (
+          <div
+            data-testid="owner-initials"
+            aria-hidden="true"
+            className="flex aspect-[4/5] w-full items-center justify-center rounded-2xl bg-brand-100 text-7xl font-bold text-brand-700 md:text-8xl"
+          >
+            {initials(owner.name)}
+          </div>
+        )}
+      </div>
+      <div className="mt-5 min-w-0 space-y-3 md:mt-0">
+        <h2 className="break-words text-2xl font-bold md:text-3xl">{owner.name}</h2>
+        <span className="inline-block rounded-full bg-brand-600 px-3 py-1 text-sm font-semibold text-white">{owner.role}</span>
+        {owner.message && <p className="whitespace-pre-line break-words text-base md:text-lg">{owner.message}</p>}
+        <div className="flex flex-col gap-3 pt-2 sm:flex-row">
           <a href={`tel:${phone}`} aria-label={`Call ${owner.name}`} className={`${btn} bg-brand-600 text-white hover:bg-brand-700`}>
             Call
           </a>
@@ -40,7 +48,7 @@ function OwnerCard({ owner, phone, whatsapp }: { owner: Owner; phone: string; wh
             target="_blank"
             rel="noreferrer"
             aria-label={`WhatsApp ${owner.name}`}
-            className={`${btn} border border-brand-600 text-brand-700`}
+            className={`${btn} border border-brand-600 bg-white text-brand-700`}
           >
             WhatsApp
           </a>
@@ -53,11 +61,18 @@ function OwnerCard({ owner, phone, whatsapp }: { owner: Owner; phone: string; wh
 export function About() {
   const shop = useShopProfile();
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">About {shop.name}</h1>
-      {shop.tagline && <p className="text-gray-600">{shop.tagline}</p>}
-      <p className="whitespace-pre-line">{shop.aboutText}</p>
-      {shop.owner && <OwnerCard owner={shop.owner} phone={shop.phone} whatsapp={shop.whatsapp} />}
+    <div className="space-y-6">
+      <section aria-label="About us" className="space-y-2">
+        <h1 className="text-xl font-bold">About {shop.name}</h1>
+        {shop.tagline && <p className="text-gray-600">{shop.tagline}</p>}
+        <p className="max-w-prose whitespace-pre-line">{shop.aboutText}</p>
+      </section>
+      {shop.owner && (
+        <div className="space-y-3">
+          <h2 className="text-xl font-bold">Meet the Owner</h2>
+          <OwnerCard owner={shop.owner} phone={shop.phone} whatsapp={shop.whatsapp} />
+        </div>
+      )}
       <section className="card">
         <h2 className="mb-1 font-bold">What we sell</h2>
         <ul className="list-disc space-y-1 pl-5">

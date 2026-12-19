@@ -48,6 +48,7 @@ export interface ShopDetails {
   owner: Owner | null;
 }
 
+const SAFE_URL = /^https?:\/\//i;
 const TEN = /^[6-9]\d{9}$/;
 
 export function resolveProfile(p: Partial<ShopProfileData> | null): ShopDetails {
@@ -62,7 +63,7 @@ export function resolveProfile(p: Partial<ShopProfileData> | null): ShopDetails 
     whatsapp: wa ? `91${wa}` : SHOP_WHATSAPP,
     address: p?.address || SHOP_ADDRESS,
     hours: p?.hours || SHOP_HOURS,
-    mapUrl: p?.map_url || SHOP_MAP_URL,
+    mapUrl: SAFE_URL.test(p?.map_url ?? "") ? p!.map_url! : SHOP_MAP_URL,
     aboutText: p?.about_text || ABOUT_TEXT,
     owner: name
       ? { name, role: p?.owner_role || "Owner", message: p?.owner_message ?? "", photoUrl: p?.owner_photo_url ?? null }
@@ -79,7 +80,11 @@ const Ctx = createContext<Value>({ ...resolveProfile(null), refresh: async () =>
 
 // One fetch per page load, shared by every provider and re-used on remount.
 let cached: Promise<ShopProfileData | null> | null = null;
-const load = () => (cached ??= api.get<ShopProfileData>("/api/shop-profile").catch(() => null));
+const load = () =>
+  (cached ??= api.get<ShopProfileData>("/api/shop-profile").catch(() => {
+    cached = null; // a failed fetch is not cached: the next mount retries
+    return null;
+  }));
 
 /** Test helper: forget the in-memory cache. */
 export function resetShopProfileCache() {

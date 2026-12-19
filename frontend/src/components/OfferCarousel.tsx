@@ -46,9 +46,11 @@ function Slide({ offer, active, first }: { offer: Offer; active: boolean; first:
   );
   const cls = "relative block h-full w-full";
   const link = offer.link_url;
-  if (!link) return <div className={cls}>{img}</div>;
+  const internal = !!link && /^\/(?!\/)/.test(link);
+  const external = !!link && /^https?:\/\//i.test(link);
+  if (!link || (!internal && !external)) return <div className={cls}>{img}</div>;
   const tab = active ? undefined : -1;
-  if (link.startsWith("/")) {
+  if (internal) {
     return <Link to={link} tabIndex={tab} className={cls}>{img}</Link>;
   }
   return <a href={link} target="_blank" rel="noreferrer noopener" tabIndex={tab} className={cls}>{img}</a>;
@@ -65,6 +67,7 @@ export function OfferCarousel() {
   const [hidden, setHidden] = useState(typeof document !== "undefined" && document.hidden);
   const [reduced] = useState(prefersReducedMotion);
   const startX = useRef<number | null>(null);
+  const dragged = useRef(false);
 
   useEffect(() => {
     let live = true;
@@ -101,9 +104,13 @@ export function OfferCarousel() {
   }
 
   const swipe = (dx: number) => {
-    if (Math.abs(dx) >= SWIPE_PX) go(index + (dx < 0 ? 1 : -1));
+    if (Math.abs(dx) >= SWIPE_PX) {
+      dragged.current = true; // the click that follows a drag must not open the link
+      go(index + (dx < 0 ? 1 : -1));
+    }
   };
   const onTouchStart = (e: TouchEvent) => {
+    dragged.current = false;
     startX.current = e.touches[0]?.clientX ?? null;
     setTouching(true);
   };
@@ -122,13 +129,20 @@ export function OfferCarousel() {
       aria-roledescription="carousel"
       aria-label="Offers"
       className="relative mb-4"
-      onMouseEnter={() => setHover(true)}
-      onMouseLeave={() => setHover(false)}
+      onPointerEnter={(e) => e.pointerType === "mouse" && setHover(true)}
+      onPointerLeave={(e) => e.pointerType === "mouse" && setHover(false)}
       onFocus={(e) => setFocus(focusVisible(e.target as HTMLElement))}
       onBlur={() => setFocus(false)}
     >
       <div
         className={`${BOX} touch-pan-y bg-gray-100`}
+        onClickCapture={(e) => {
+          if (dragged.current) {
+            e.preventDefault();
+            e.stopPropagation();
+            dragged.current = false;
+          }
+        }}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}
         onTouchCancel={() => {
@@ -136,7 +150,10 @@ export function OfferCarousel() {
           setTouching(false);
         }}
         onPointerDown={(e) => {
-          if (e.pointerType === "mouse") startX.current = e.clientX;
+          if (e.pointerType === "mouse") {
+            dragged.current = false;
+            startX.current = e.clientX;
+          }
         }}
         onPointerUp={(e) => {
           if (e.pointerType === "mouse" && startX.current !== null) swipe(e.clientX - startX.current);

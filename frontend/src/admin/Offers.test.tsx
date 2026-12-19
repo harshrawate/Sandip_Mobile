@@ -95,6 +95,20 @@ describe("Offers admin", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Nope");
   });
 
+  it("title_input_limited_to_80_and_image_failure_says_changes_saved", async () => {
+    vi.mocked(api.patch).mockResolvedValue(mk(1) as never);
+    vi.mocked(api.post).mockRejectedValue(new ApiError(422, "File is not a valid image"));
+    render(<Page />);
+    await screen.findByText("Offer 1");
+    fireEvent.click(screen.getByRole("button", { name: "Edit Offer 1" }));
+    expect(screen.getByLabelText("Title")).toHaveAttribute("maxlength", "80");
+    fireEvent.change(screen.getByLabelText("Banner image"), { target: { files: [new File(["x"], "a.png", { type: "image/png" })] } });
+    fireEvent.click(screen.getByRole("button", { name: "Save offer" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("other changes were saved");
+    expect(alert).toHaveTextContent("File is not a valid image");
+  });
+
   it("empty_state", async () => {
     vi.mocked(api.getPage).mockResolvedValue({ items: [], total: 0 } as never);
     render(<Page />);

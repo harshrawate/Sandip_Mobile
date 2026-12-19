@@ -40,14 +40,27 @@ describe("About owner card", () => {
     expect(screen.getByRole("link", { name: "Call Demo Owner" }).className.split(" ")).toContain("tap");
   });
 
+  it("owner_card_is_big_and_below_about_text_with_large_photo_and_buttons", async () => {
+    await show({ owner_name: "Demo Owner", owner_message: "Hello", owner_photo_url: "/uploads/o.webp" });
+    const card = screen.getByTestId("owner-card");
+    expect(card.parentElement!.previousElementSibling).toBe(screen.getByRole("region", { name: "About us" }));
+    expect(card.previousElementSibling).toBe(screen.getByRole("heading", { name: "Meet the Owner" }));
+    expect(card.className).toContain("md:grid-cols-");
+    expect(screen.getByRole("img", { name: "Demo Owner" }).className).toContain("aspect-[4/5]");
+    expect(screen.getByRole("img", { name: "Demo Owner" }).parentElement!.className).toContain("max-w-[320px]");
+    expect(screen.getByRole("heading", { name: "Demo Owner" }).className).toContain("text-2xl");
+    expect(screen.getByRole("link", { name: "Call Demo Owner" }).className).toContain("min-h-[52px]");
+  });
+
   it("falls_back_to_initials_without_photo", async () => {
     await show({ owner_name: "Demo Owner" });
     expect(screen.getByTestId("owner-initials")).toHaveTextContent("DO");
     expect(screen.queryByRole("img")).toBeNull();
   });
 
-  it("hides_card_when_no_owner_configured", async () => {
+  it("hides_card_and_title_when_no_owner_configured", async () => {
     await show({});
+    expect(screen.queryByRole("heading", { name: "Meet the Owner" })).toBeNull();
     expect(screen.queryByTestId("owner-card")).toBeNull();
   });
 

@@ -92,12 +92,39 @@ describe("OfferCarousel", () => {
   it("pauses_on_hover_and_resumes", async () => {
     await setup();
     const region = screen.getByRole("region", { name: "Offers" });
-    fireEvent.mouseEnter(region);
+    fireEvent.pointerEnter(region, { pointerType: "mouse" });
     tick(9000);
     at(0);
-    fireEvent.mouseLeave(region);
+    fireEvent.pointerLeave(region, { pointerType: "mouse" });
     tick(4000);
     at(1);
+  });
+
+  it("touch_pointer_enter_does_not_pause_autoplay", async () => {
+    await setup();
+    fireEvent.pointerEnter(screen.getByRole("region", { name: "Offers" }), { pointerType: "touch" });
+    tick(4000);
+    at(1);
+  });
+
+  it("click_after_swipe_is_suppressed_but_plain_tap_follows_link", async () => {
+    await setup();
+    const box = track().parentElement!;
+    const link = screen.getByRole("link", { name: /Cover offer/, hidden: true }); // plain <a>, no router handler
+    fireEvent.touchStart(box, { touches: [{ clientX: 200 }] });
+    fireEvent.touchEnd(box, { changedTouches: [{ clientX: 100 }] });
+    expect(fireEvent.click(link)).toBe(false); // default prevented
+    fireEvent.touchStart(box, { touches: [{ clientX: 100 }] });
+    fireEvent.touchEnd(box, { changedTouches: [{ clientX: 105 }] });
+    expect(fireEvent.click(link)).toBe(true);
+  });
+
+  it("unsafe_link_urls_render_no_link", async () => {
+    await setup([
+      { id: 1, title: "Bad", image_url: "/u/a.webp", link_url: "javascript:alert(1)" },
+      { id: 2, title: "Bad2", image_url: "/u/b.webp", link_url: "//evil.com" },
+    ]);
+    expect(screen.queryAllByRole("link", { hidden: true })).toHaveLength(0);
   });
 
   it("pauses_on_touch", async () => {
