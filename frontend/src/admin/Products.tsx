@@ -110,7 +110,7 @@ export function Products() {
           <li key={p.id} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
             <div className="flex min-w-0 flex-1 items-center gap-3">
               {p.images[0] ? (
-                <img src={p.images[0].url} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+                <img src={p.images[0].url} alt="" width={56} height={56} className="h-14 w-14 shrink-0 rounded-lg object-cover" />
               ) : (
                 <div className="h-14 w-14 shrink-0 rounded-lg bg-gray-100" />
               )}

@@ -211,7 +211,7 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
           <ul className="mb-2 flex flex-wrap gap-2">
             {images.map((im) => (
               <li key={im.id} className="flex flex-col items-center gap-1">
-                <img src={im.url} alt="" className="h-20 w-20 rounded-lg object-cover" />
+                <img src={im.url} alt="" width={80} height={80} className="h-20 w-20 rounded-lg object-cover" />
                 {isAdmin && (
                   <button type="button" disabled={removing !== null} aria-busy={removing === im.id} className="min-h-[44px] px-2 text-sm text-red-600 disabled:opacity-60" onClick={() => removeImage(im.id)}>
                     {removing === im.id && <ButtonSpinner />}
@@ -222,13 +222,13 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
             ))}
           </ul>
         )}
-        <input id="pf-photos" type="file" accept="image/*" multiple className="w-full text-base"
+        <input id="pf-photos" type="file" accept="image/*" multiple className="min-h-[44px] w-full text-base file:mr-3 file:min-h-[44px] file:rounded-lg file:border file:bg-white file:px-4"
           onChange={(e) => setFiles(Array.from(e.target.files ?? []))} />
         {files.length > 0 && (
           <ul className="mt-2 flex flex-wrap gap-2">
             {files.map((f, i) => (
               <li key={i} className="relative">
-                <img src={previews[i]} alt={`Preview ${f.name}`} className={`h-20 w-20 rounded-lg object-cover ${uploading === f ? "opacity-50" : ""}`} />
+                <img src={previews[i]} width={80} height={80} alt={`Preview ${f.name}`} className={`h-20 w-20 rounded-lg object-cover ${uploading === f ? "opacity-50" : ""}`} />
                 {uploading === f && (
                   <span className="absolute inset-0 flex items-center justify-center">
                     <Spinner size="md" label={`Uploading ${f.name}`} />

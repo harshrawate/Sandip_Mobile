@@ -210,11 +210,11 @@ export function InvoiceForm() {
                 onPick={(p) => setRow(r.key, { description: p.name, unit_price: p.price.replace(/\.00$/, ""), fromProduct: true })}
               />
               <input aria-label={`Description ${n}`} placeholder="Description" maxLength={200} className={input} value={r.description} onChange={(e) => setRow(r.key, { description: e.target.value })} />
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <input aria-label={`Quantity ${n}`} inputMode="numeric" placeholder="Qty" className={input} value={r.quantity} onChange={(e) => setRow(r.key, { quantity: e.target.value })} />
                 <input aria-label={`Price (excl. GST) ${n}`} inputMode="decimal" placeholder="Price (excl. GST)" className={input} value={r.unit_price} onChange={(e) => setRow(r.key, { unit_price: e.target.value, fromProduct: false })} />
-                <select aria-label={`GST % ${n}`} className={input} value={r.gst} onChange={(e) => setRow(r.key, { gst: e.target.value })}>
-                  {GST.map((g) => <option key={g} value={g}>{g === "0" ? "No GST" : `${g}%`}</option>)}
+                <select aria-label={`GST % ${n}`} className={`${input} col-span-2 sm:col-span-1`} value={r.gst} onChange={(e) => setRow(r.key, { gst: e.target.value })}>
+                  {GST.map((g) => <option key={g} value={g}>{`${g}%`}</option>)}
                   <option value="custom">Custom</option>
                 </select>
               </div>

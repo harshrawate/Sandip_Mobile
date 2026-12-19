@@ -18,7 +18,7 @@ const LINKS = [
 
 export function Footer() {
   return (
-    <footer className="mt-8 border-t border-gray-200 bg-gray-50">
+    <footer className="mt-8 border-t border-gray-200 bg-gray-50 pb-[env(safe-area-inset-bottom)]">
       <div className="mx-auto grid max-w-[1200px] gap-6 px-4 py-8 md:grid-cols-3">
         <div className="space-y-1">
           <p className="text-lg font-bold text-brand-700">{SHOP_NAME}</p>

@@ -53,7 +53,7 @@ export function Home() {
             onChange={(e) => setQ(e.target.value)}
             type="search"
             aria-label="Search products"
-            placeholder="Search phones, accessories..."
+            placeholder="Search products"
             className="min-h-tap min-w-0 flex-1 rounded-xl border border-gray-300 px-3"
           />
           <button type="submit" className="btn-primary">
