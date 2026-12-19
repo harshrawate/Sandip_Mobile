@@ -1,6 +1,7 @@
 import threading
 from decimal import Decimal
 
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.models.audit import AuditLog
@@ -173,3 +174,41 @@ def test_dashboard_total_dues_sums_customers(client, make_user, auth_header, db)
     _cust(db, "A", dues="100.10")
     _cust(db, "B", dues="200.20")
     assert client.get("/api/admin/dashboard", headers=h).json()["total_dues"] == "300.30"
+
+
+def test_payment_waits_for_row_lock_and_reads_dues_after_it(client, engine, make_user, auth_header, db):
+    # Session A (its own connection) locks the row; the request's session comes from the conftest
+    # override, which opens a fresh Session(engine) per request, so it is a separate connection.
+    h = _staff(make_user, auth_header)
+    cid = _cust(db, dues="100").id
+    result = {}
+    done = threading.Event()
+
+    def pay():
+        r = client.post(f"{URL}/{cid}/payment", headers=h, json={"amount": "100"})
+        result["code"] = r.status_code
+        done.set()
+
+    with Session(engine) as a:
+        a.execute(select(Customer).where(Customer.id == cid).with_for_update()).scalar_one()
+        t = threading.Thread(target=pay)
+        t.start()
+        assert not done.wait(0.7), "payment finished while another session held the row lock"
+        a.get(Customer, cid).dues = Decimal("40")
+        a.commit()
+    t.join(5)
+    assert done.is_set()
+    # Payment of 100 now exceeds the new dues of 40: only possible if dues were read after the lock.
+    assert result["code"] == 422
+    db.expire_all()
+    assert db.get(Customer, cid).dues == Decimal("40.00")
+
+
+def test_payment_rejects_bad_amounts(client, make_user, auth_header, db):
+    h = _staff(make_user, auth_header)
+    cid = _cust(db, dues="100").id
+    for amt in ("1.005", "NaN", "Infinity", "-Infinity", "0", "0.00"):
+        r = client.post(f"{URL}/{cid}/payment", headers=h, json={"amount": amt})
+        assert r.status_code == 422, amt
+    db.expire_all()
+    assert db.get(Customer, cid).dues == Decimal("100.00")

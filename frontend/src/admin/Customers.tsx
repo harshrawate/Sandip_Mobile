@@ -1,14 +1,14 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { formatINR } from "../lib/format";
 import { CustomerForm, type Customer, type CustomerValues } from "./CustomerForm";
 
-const inr2 = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const MONEY = /^\d+(\.\d{1,2})?$/;
 
 /** Dues arrive as a Decimal string; display only, with paise. */
 function money(v: string): string {
-  return inr2.format(Number(v));
+  return formatINR(v, 2);
 }
 
 function msg(e: unknown, fallback: string): string {
@@ -57,9 +57,11 @@ function CustomerCard({ c, isAdmin, onChange, onRemove, onError }: {
 }) {
   const [mode, setMode] = useState<"" | "edit" | "pay" | "delete">("");
   const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [formError, setFormError] = useState("");
 
-  async function save(v: CustomerValues) {
+  async function save(v: Partial<CustomerValues>) {
+    if (Object.keys(v).length === 0) return setMode("");
     setSaving(true);
     setFormError("");
     try {
@@ -72,6 +74,8 @@ function CustomerCard({ c, isAdmin, onChange, onRemove, onError }: {
   }
 
   async function remove() {
+    if (deleting) return;
+    setDeleting(true);
     onError("");
     try {
       await api.del(`/api/admin/customers/${c.id}`);
@@ -79,6 +83,7 @@ function CustomerCard({ c, isAdmin, onChange, onRemove, onError }: {
     } catch (e) {
       onError(msg(e, "Could not delete the customer."));
       setMode("");
+      setDeleting(false);
     }
   }
 
@@ -109,9 +114,9 @@ function CustomerCard({ c, isAdmin, onChange, onRemove, onError }: {
       {mode === "edit" && <div className="mt-2"><CustomerForm initial={c} saving={saving} error={formError} onSubmit={save} onCancel={() => setMode("")} /></div>}
       {mode === "delete" && (
         <div role="alertdialog" aria-label="Confirm delete" className="mt-2 rounded-lg border bg-yellow-50 p-3">
-          <p className="mb-2">Delete {c.name}? This cannot be undone.</p>
+          <p className="mb-2">Delete {c.name}?{Number(c.dues) > 0 && ` They still owe ${money(c.dues)}.`} This cannot be undone.</p>
           <div className="flex gap-2">
-            <button className="min-h-[44px] rounded-lg bg-red-700 px-4 text-white" onClick={remove}>Yes, delete</button>
+            <button disabled={deleting} className="min-h-[44px] rounded-lg bg-red-700 px-4 text-white disabled:opacity-50" onClick={remove}>Yes, delete</button>
             <button className="min-h-[44px] rounded-lg border px-4" onClick={() => setMode("")}>Cancel</button>
           </div>
         </div>
@@ -132,18 +137,19 @@ export function Customers() {
   const [formError, setFormError] = useState("");
 
   useEffect(() => {
+    let cancelled = false;
     const t = setTimeout(() => {
       const params = new URLSearchParams();
       if (q.trim()) params.set("q", q.trim());
       params.set("sort", highestFirst ? "dues_desc" : "name");
       api.get<Customer[]>(`/api/admin/customers?${params}`)
-        .then((l) => { setList(l); setError(""); })
-        .catch(() => setError("Could not load customers."));
+        .then((l) => { if (!cancelled) { setList(l); setError(""); } })
+        .catch(() => { if (!cancelled) setError("Could not load customers."); });
     }, q ? 250 : 0);
-    return () => clearTimeout(t);
+    return () => { cancelled = true; clearTimeout(t); };
   }, [q, highestFirst]);
 
-  async function create(v: CustomerValues) {
+  async function create(v: Partial<CustomerValues>) {
     setSaving(true);
     setFormError("");
     try {

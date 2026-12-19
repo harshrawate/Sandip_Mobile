@@ -5,8 +5,10 @@ const inr = new Intl.NumberFormat("en-IN", {
 });
 
 /** Format a Decimal string (e.g. "12999.00") as INR for display only. */
-export function formatINR(value: string | number): string {
-  return inr.format(Number(value));
+export function formatINR(value: string | number, digits = 0): string {
+  if (digits === 0) return inr.format(Number(value));
+  const f = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", minimumFractionDigits: digits, maximumFractionDigits: digits });
+  return f.format(Number(value));
 }
 
 /** Whole-number discount percentage, or 0 when there is no real discount. */

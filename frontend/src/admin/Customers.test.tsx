@@ -98,4 +98,31 @@ describe("Customers", () => {
     fireEvent.click(screen.getByRole("switch", { name: "Highest dues first" }));
     await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("/api/admin/customers?sort=dues_desc"));
   });
+
+  it("edit_name_only_sends_no_dues", async () => {
+    vi.mocked(api.patch).mockResolvedValue({ ...ravi, name: "Ravi K" });
+    render(<Customers />);
+    await screen.findByText("Ravi");
+    fireEvent.click(screen.getByRole("button", { name: "Edit Ravi" }));
+    fireEvent.change(screen.getByLabelText("Name"), { target: { value: "Ravi K" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save customer" }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/api/admin/customers/7", { name: "Ravi K" }));
+  });
+
+  it("edit_dues_sends_dues", async () => {
+    vi.mocked(api.patch).mockResolvedValue({ ...ravi, dues: "900" });
+    render(<Customers />);
+    await screen.findByText("Ravi");
+    fireEvent.click(screen.getByRole("button", { name: "Edit Ravi" }));
+    fireEvent.change(screen.getByLabelText(/Dues amount/), { target: { value: "900" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save customer" }));
+    await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/api/admin/customers/7", { dues: "900" }));
+  });
+
+  it("delete_confirm_mentions_outstanding_dues", async () => {
+    render(<Customers />);
+    await screen.findByText("Ravi");
+    fireEvent.click(screen.getByRole("button", { name: "Delete Ravi" }));
+    expect(screen.getByRole("alertdialog")).toHaveTextContent(/still owe/);
+  });
 });

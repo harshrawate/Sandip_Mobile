@@ -32,7 +32,7 @@ export function CustomerForm({
   initial?: Customer;
   saving?: boolean;
   error?: string;
-  onSubmit: (v: CustomerValues) => void;
+  onSubmit: (v: Partial<CustomerValues>) => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
@@ -50,7 +50,14 @@ export function CustomerForm({
     const d = dues.trim() === "" ? "0" : dues.trim();
     if (!MONEY.test(d)) return setProblem("Dues must be an amount like 1500 or 1500.50.");
     setProblem("");
-    onSubmit({ name: name.trim(), phone: p, address: address.trim(), dues: d, note: note.trim() });
+    const all: CustomerValues = { name: name.trim(), phone: p, address: address.trim(), dues: d, note: note.trim() };
+    if (!initial) return onSubmit(all);
+    // Edit: send only changed fields so a stale card cannot overwrite dues changed elsewhere.
+    const changed: Partial<CustomerValues> = {};
+    for (const k of Object.keys(all) as (keyof CustomerValues)[]) {
+      if (all[k] !== initial[k]) changed[k] = all[k];
+    }
+    onSubmit(changed);
   }
 
   return (
