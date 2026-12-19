@@ -2,10 +2,14 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation, useNavigate } from "react-router-dom";
 import { describe, expect, it } from "vitest";
+import { SHOP_PHONE } from "../shopConfig";
 import { Navbar } from "./Navbar";
 
 function Loc() {
   return <div data-testid="loc">{useLocation().pathname}</div>;
+}
+function Search() {
+  return <div data-testid="search">{useLocation().search}</div>;
 }
 function Back() {
   const nav = useNavigate();
@@ -16,6 +20,7 @@ const setup = (path = "/") =>
     <MemoryRouter initialEntries={[path]}>
       <Navbar />
       <Loc />
+      <Search />
       <Back />
     </MemoryRouter>,
   );
@@ -103,5 +108,26 @@ describe("Navbar", () => {
     setup(path);
     const active = desktop().getAllByRole("link").filter((l) => l.hasAttribute("aria-current"));
     expect(active).toHaveLength(0);
+  });
+
+  it("search_submits_to_shop_with_query", async () => {
+    const user = userEvent.setup();
+    setup("/about");
+    await user.type(screen.getByRole("searchbox", { name: /search products/i }), "iphone 15{Enter}");
+    expect(screen.getByTestId("loc")).toHaveTextContent("/shop");
+    expect(screen.getByTestId("search")).toHaveTextContent("?q=iphone%2015");
+  });
+
+  it("empty_search_does_not_add_query", async () => {
+    const user = userEvent.setup();
+    setup("/about");
+    await user.type(screen.getByRole("searchbox"), "   {Enter}");
+    expect(screen.getByTestId("loc")).toHaveTextContent("/shop");
+    expect(screen.getByTestId("search")).toBeEmptyDOMElement();
+  });
+
+  it("has_call_link_from_profile", () => {
+    setup();
+    expect(screen.getByRole("link", { name: /call us/i })).toHaveAttribute("href", `tel:${SHOP_PHONE}`);
   });
 });

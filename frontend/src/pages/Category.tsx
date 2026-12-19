@@ -12,6 +12,7 @@ export function Category({ title: pageTitle }: { title?: string } = {}) {
   const { categorySlug } = useParams();
   const [sp, setSp] = useSearchParams();
   const q = sp.get("q") ?? "";
+  const featured = sp.get("featured") === "true";
   const filters: Filters = {
     brand: sp.get("brand") ?? "",
     min_price: sp.get("min_price") ?? "",
@@ -39,18 +40,19 @@ export function Category({ title: pageTitle }: { title?: string } = {}) {
     const p = new URLSearchParams();
     if (categorySlug) p.set("category", categorySlug);
     if (q) p.set("q", q);
+    if (featured) p.set("featured", "true");
     if (filters.brand) p.set("brand", filters.brand);
     if (filters.min_price) p.set("min_price", filters.min_price);
     if (filters.max_price) p.set("max_price", filters.max_price);
     if (filters.sort !== "newest") p.set("sort", filters.sort);
     return p.toString();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [categorySlug, q, filters.brand, filters.min_price, filters.max_price, filters.sort]);
+  }, [categorySlug, q, featured, filters.brand, filters.min_price, filters.max_price, filters.sort]);
 
   // A new category or search starts clean; changing only filters keeps results visible.
   const {
     items: products, total, loading: refreshing, loadingMore, error, moreError, loadMore,
-  } = usePagedList<Product>(`/api/products?${query}`, { resetKey: `${categorySlug ?? ""}|${q}` });
+  } = usePagedList<Product>(`/api/products?${query}`, { resetKey: `${categorySlug ?? ""}|${q}|${featured}` });
 
   // Brands come from their own endpoint so the filter lists every brand, not just the loaded pages.
   useEffect(() => {
@@ -77,7 +79,7 @@ export function Category({ title: pageTitle }: { title?: string } = {}) {
     setShowFilters(false);
   }
 
-  const heading = categorySlug ? title || "Products" : pageTitle ? pageTitle : q ? `Results for "${q}"` : "All products";
+  const heading = categorySlug ? title || "Products" : q ? `Results for "${q}"` : featured ? "Featured products" : pageTitle ? pageTitle : "All products";
 
   return (
     <section>

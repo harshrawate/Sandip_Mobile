@@ -1,103 +1,246 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api/client";
 import type { Category, Product } from "../api/catalog";
-import { ProductCard, ProductGridSkeleton } from "../components/ProductCard";
-import { Hero } from "../components/Hero";
+import { OfferCarousel } from "../components/OfferCarousel";
+import { SkeletonCard } from "../components/Loader";
+import { ProductCard } from "../components/ProductCard";
+import { discountPercent } from "../lib/format";
+import { useShopProfile } from "../shopProfile";
 
-const CAT_ICONS: Record<string, string> = {
-  mobiles: "📱",
-  accessories: "🎧",
-  "home-appliances": "🧺",
+const ROW_MAX = 8;
+
+const svg = {
+  width: 32,
+  height: 32,
+  viewBox: "0 0 24 24",
+  fill: "none",
+  stroke: "currentColor",
+  strokeWidth: 1.6,
+  strokeLinecap: "round" as const,
+  strokeLinejoin: "round" as const,
+  "aria-hidden": true,
 };
-const catIcon = (slug: string) => CAT_ICONS[slug] ?? "🛍️";
+
+function CatIcon({ slug }: { slug: string }) {
+  switch (slug) {
+    case "mobiles":
+      return (
+        <svg {...svg}>
+          <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
+          <path d="M11 18.5h2" />
+        </svg>
+      );
+    case "accessories":
+      return (
+        <svg {...svg}>
+          <path d="M4 14v-2a8 8 0 0 1 16 0v2" />
+          <rect x="3" y="14" width="4" height="6" rx="1.5" />
+          <rect x="17" y="14" width="4" height="6" rx="1.5" />
+        </svg>
+      );
+    case "home-appliances":
+      return (
+        <svg {...svg}>
+          <rect x="5" y="2.5" width="14" height="19" rx="2" />
+          <circle cx="12" cy="14" r="4" />
+          <path d="M8 6h.01M11 6h.01" />
+        </svg>
+      );
+    default:
+      return (
+        <svg {...svg}>
+          <path d="M5 8h14l-1 12H6L5 8z" />
+          <path d="M9 8a3 3 0 0 1 6 0" />
+        </svg>
+      );
+  }
+}
+
+const SCROLL_ROW =
+  "-mx-4 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scroll-padding-inline:1rem] md:mx-0 md:grid md:grid-cols-4 md:gap-4 md:overflow-visible md:px-0 md:pb-0";
+const CARD_CELL = "w-[168px] shrink-0 snap-start md:w-auto md:[&:nth-child(n+5)]:hidden [&>*]:h-full";
+
+function Heading({ children, to, label }: { children: ReactNode; to?: string; label?: string }) {
+  return (
+    <div className="mb-3 flex items-center justify-between gap-3">
+      <h2 className="text-lg font-bold text-gray-900 md:text-xl">{children}</h2>
+      {to && (
+        <Link
+          to={to}
+          aria-label={label}
+          className="tap -mr-2 px-2 text-sm font-semibold text-brand-700 hover:text-brand-800"
+        >
+          See all
+        </Link>
+      )}
+    </div>
+  );
+}
+
+function ProductRow({ title, label, to, items }: { title: string; label: string; to: string; items: Product[] | null }) {
+  if (items !== null && items.length === 0) return null;
+  return (
+    <section aria-label={label}>
+      <Heading to={to} label={`See all ${title.toLowerCase()}`}>
+        {title}
+      </Heading>
+      {items === null ? (
+        <div role="status" aria-label={`Loading ${title.toLowerCase()}`} aria-busy="true" className={SCROLL_ROW}>
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className={CARD_CELL}>
+              <SkeletonCard />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className={SCROLL_ROW}>
+          {items.slice(0, ROW_MAX).map((p) => (
+            <div key={p.id} className={CARD_CELL}>
+              <ProductCard product={p} />
+            </div>
+          ))}
+        </div>
+      )}
+    </section>
+  );
+}
+
+function VisitStrip() {
+  const shop = useShopProfile();
+  const btn =
+    "tap rounded-xl border border-gray-300 bg-white px-4 text-sm font-medium text-gray-800 hover:border-brand-700 hover:text-brand-700";
+  return (
+    <section
+      aria-label="Visit the shop"
+      className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-gray-50 p-4 md:flex-row md:items-center md:justify-between md:p-6"
+    >
+      <div className="min-w-0">
+        <h2 className="text-lg font-bold text-gray-900">Visit the shop</h2>
+        <p className="mt-1 text-gray-700">{shop.address}</p>
+        <p className="text-sm text-gray-600">{shop.hours}</p>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <a href={`tel:${shop.phone}`} className="btn-primary text-sm">
+          Call
+        </a>
+        <a href={`https://wa.me/${shop.whatsapp}`} target="_blank" rel="noreferrer" className={btn}>
+          WhatsApp
+        </a>
+        <a href={shop.mapUrl} target="_blank" rel="noreferrer" className={btn}>
+          Map
+        </a>
+      </div>
+    </section>
+  );
+}
 
 export function Home() {
+  const shop = useShopProfile();
   const [cats, setCats] = useState<Category[] | null>(null);
   const [featured, setFeatured] = useState<Product[] | null>(null);
+  const [newest, setNewest] = useState<Product[] | null>(null);
+  const [deals, setDeals] = useState<Product[] | null>(null);
   const [error, setError] = useState(false);
 
   useEffect(() => {
     let live = true;
+    const list = (v: unknown) => (Array.isArray(v) ? (v as Product[]) : []);
+    const fail = () => live && setError(true);
     api
       .get<Category[]>("/api/categories")
-      .then((c) => live && setCats(c))
-      .catch(() => live && setError(true));
+      .then((c) => live && setCats(Array.isArray(c) ? c : []))
+      .catch(() => {
+        fail();
+        live && setCats([]);
+      });
     api
-      .get<Product[]>("/api/products?featured=true&sort=newest&limit=100")
-      .then((p) => live && setFeatured(p))
-      .catch(() => live && setError(true));
+      .get<Product[]>("/api/products?featured=true&sort=newest&limit=12")
+      .then((p) => live && setFeatured(list(p)))
+      .catch(() => {
+        fail();
+        live && setFeatured([]);
+      });
+    api
+      .get<Product[]>("/api/products?sort=newest&limit=12")
+      .then((p) => live && setNewest(list(p)))
+      .catch(() => {
+        fail();
+        live && setNewest([]);
+      });
+    // No discount sort in the API: take the newest 100 and rank by discount here.
+    api
+      .get<Product[]>("/api/products?sort=newest&limit=100")
+      .then(
+        (p) =>
+          live &&
+          setDeals(
+            list(p)
+              .map((x) => ({ x, pct: discountPercent(x.price, x.mrp) }))
+              .filter((d) => d.pct > 0)
+              .sort((a, b) => b.pct - a.pct)
+              .slice(0, ROW_MAX)
+              .map((d) => d.x),
+          ),
+      )
+      .catch(() => {
+        fail();
+        live && setDeals([]);
+      });
     return () => {
       live = false;
     };
   }, []);
 
   return (
-    <>
-      <Hero />
-      <div className="mx-auto max-w-[1200px] space-y-8 px-4 py-8 md:space-y-12 md:py-12">
-        {error && (
-          <p role="alert" className="card text-center text-red-700">
-            Could not load the catalog. Please check your connection and try
-            again.
-          </p>
+    <div className="space-y-8 md:space-y-10">
+      <h1 className="sr-only">{shop.name}</h1>
+      {error && (
+        <p role="alert" className="card text-center text-red-700">
+          Could not load the catalog. Please check your connection and try again.
+        </p>
+      )}
+
+      <section aria-label="Categories">
+        <Heading>Shop by category</Heading>
+        {cats === null ? (
+          <div
+            role="status"
+            aria-label="Loading categories"
+            aria-busy="true"
+            className="-mx-4 flex gap-3 overflow-hidden px-4 md:mx-0 md:grid md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] md:px-0"
+          >
+            {[0, 1, 2].map((i) => (
+              <div key={i} className="skeleton h-[112px] w-[112px] shrink-0 rounded-2xl motion-safe:animate-shimmer md:w-auto" />
+            ))}
+          </div>
+        ) : (
+          <div className="-mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2 [scroll-padding-inline:1rem] md:mx-0 md:grid md:grid-cols-[repeat(auto-fill,minmax(180px,1fr))] md:overflow-visible md:px-0 md:pb-0">
+            {cats.map((c) => (
+              <Link
+                key={c.id}
+                to={`/c/${c.slug}`}
+                className="flex h-[112px] w-[112px] shrink-0 snap-start flex-col items-center justify-center gap-2 rounded-2xl border border-gray-200 bg-white p-2 text-center text-sm font-semibold text-gray-800 hover:border-brand-700 md:w-auto"
+              >
+                <span className="text-brand-700">
+                  <CatIcon slug={c.slug} />
+                </span>
+                <span className="line-clamp-2 leading-tight">{c.name}</span>
+              </Link>
+            ))}
+          </div>
         )}
+      </section>
 
-        <section aria-label="Categories">
-          <h2 className="mb-3 text-lg font-bold text-gray-900 md:mb-5 md:text-2xl">
-            Shop by category
-          </h2>
-          {cats === null && !error ? (
-            <div
-              role="status"
-              aria-label="Loading categories"
-              aria-busy="true"
-              className="grid grid-cols-3 gap-3"
-            >
-              {[0, 1, 2].map((i) => (
-                <div
-                  key={i}
-                  className="skeleton h-24 rounded-xl motion-safe:animate-shimmer md:h-36"
-                />
-              ))}
-            </div>
-          ) : (
-            <div className="grid grid-cols-3 gap-3">
-              {(cats ?? []).map((c) => (
-                <Link
-                  key={c.id}
-                  to={`/c/${c.slug}`}
-                  className="flex min-h-[96px] flex-col items-center justify-center gap-1 rounded-xl border border-gray-200 bg-white p-2 text-center text-sm font-semibold text-gray-800 shadow-sm hover:border-brand-600 md:min-h-[144px] md:gap-2 md:text-base"
-                >
-                  <span aria-hidden="true" className="text-3xl md:text-5xl">
-                    {catIcon(c.slug)}
-                  </span>
-                  {c.name}
-                </Link>
-              ))}
-            </div>
-          )}
-        </section>
-
-        <section aria-label="Featured products">
-          <h2 className="mb-3 text-lg font-bold text-gray-900 md:mb-5 md:text-2xl">
-            Featured
-          </h2>
-          {featured === null && !error ? (
-            <ProductGridSkeleton count={4} />
-          ) : featured && featured.length > 0 ? (
-            <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
-              {featured.map((p) => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
-          ) : (
-            !error && (
-              <p className="text-gray-600">No featured products right now.</p>
-            )
-          )}
-        </section>
+      <div className="md:[&_.aspect-\[16\/7\]]:aspect-[16/5] lg:[&_.aspect-\[16\/7\]]:aspect-[16/4.5]">
+        <OfferCarousel />
       </div>
-    </>
+
+      <ProductRow title="Featured" label="Featured products" to="/shop?featured=true" items={featured} />
+      <ProductRow title="New arrivals" label="New arrivals" to="/shop" items={newest} />
+      <ProductRow title="Best deals" label="Best deals" to="/shop" items={deals} />
+
+      <VisitStrip />
+    </div>
   );
 }
