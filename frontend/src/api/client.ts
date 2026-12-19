@@ -55,14 +55,18 @@ async function doRefresh(): Promise<boolean> {
   }
 }
 
+// Clears tokens and notifies once; later calls are no-ops until new tokens are set.
+function logoutOnce() {
+  if (accessToken === null && getRefreshToken() === null) return;
+  setAccessToken(null);
+  setRefreshToken(null);
+  onLogout?.();
+}
+
 function refreshOnce(): Promise<boolean> {
   refreshing ??= doRefresh()
     .then((ok) => {
-      if (!ok) {
-        setAccessToken(null);
-        setRefreshToken(null);
-        onLogout?.();
-      }
+      if (!ok) logoutOnce();
       return ok;
     })
     .finally(() => {
@@ -89,6 +93,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     if (await refreshOnce()) {
       res = await send(method, path, body);
     }
+    if (res.status === 401) logoutOnce();
   }
   if (!res.ok) {
     let msg = res.statusText;

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { api, setAccessToken, setAuthHandlers, setRefreshToken } from "./client";
+import { api, getAccessToken, setAccessToken, setAuthHandlers, setRefreshToken } from "./client";
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -35,6 +35,20 @@ describe("api client", () => {
     expect(f).toHaveBeenCalledTimes(2);
     expect(out).toHaveBeenCalledTimes(1);
     expect(localStorage.getItem("refresh_token")).toBeNull();
+  });
+
+  it("logs_out_once_when_retry_after_successful_refresh_still_401", async () => {
+    const out = vi.fn();
+    setAuthHandlers({ onLogout: out });
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) =>
+      String(url).includes("/api/auth/refresh")
+        ? json(200, { access_token: "new", refresh_token: "r2", user: {} })
+        : json(401, { detail: "x" }),
+    );
+    await expect(api.get("/api/a")).rejects.toMatchObject({ status: 401 });
+    expect(out).toHaveBeenCalledTimes(1);
+    expect(localStorage.getItem("refresh_token")).toBeNull();
+    expect(getAccessToken()).toBeNull();
   });
 
   it("concurrent_401s_share_one_refresh_and_one_logout", async () => {
