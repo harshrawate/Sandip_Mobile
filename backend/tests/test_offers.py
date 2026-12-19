@@ -1,6 +1,5 @@
 import io
-from datetime import date, datetime, timezone
-from pathlib import Path
+from datetime import UTC, date, datetime
 
 import pytest
 from PIL import Image
@@ -8,7 +7,6 @@ from sqlalchemy import select
 
 from app.config import settings
 from app.models.audit import AuditLog
-from app.models.offer import Offer
 from app.models.user import Role
 from app.routers import offers as offers_mod
 
@@ -71,8 +69,8 @@ def test_public_filters_active_and_window(client, staff, today, db):
 
 def test_today_ist_boundary():
     # 18:30 UTC on the 19th is exactly midnight IST of the 20th.
-    assert offers_mod.today_ist(datetime(2026, 12, 19, 18, 29, tzinfo=timezone.utc)) == date(2026, 12, 19)
-    assert offers_mod.today_ist(datetime(2026, 12, 19, 18, 30, tzinfo=timezone.utc)) == date(2026, 12, 20)
+    assert offers_mod.today_ist(datetime(2026, 12, 19, 18, 29, tzinfo=UTC)) == date(2026, 12, 19)
+    assert offers_mod.today_ist(datetime(2026, 12, 19, 18, 30, tzinfo=UTC)) == date(2026, 12, 20)
 
 
 def test_public_needs_no_auth_admin_does(client, make_user, auth_header):

@@ -1,4 +1,4 @@
-export interface InvoiceItem {
+interface InvoiceItem {
   id: number;
   description: string;
   quantity: number;

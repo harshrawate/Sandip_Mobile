@@ -1,29 +1,30 @@
-from datetime import date as Date, datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
+from datetime import date as Date
 from decimal import Decimal
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
 from app.audit import log_action
 from app.db import get_session
-from app.deps import require_role
+from app.deps import require_admin, require_staff
 from app.invoice_math import ItemIn, compute
 from app.models.customer import Customer
 from app.models.invoice import Invoice, InvoiceItem, InvoiceStatus, invoice_number_seq
-from app.models.user import Role, User
+from app.models.user import User
 from app.pagination import Page, page_params, paginate
 from app.pdf import render_invoice
-from app.shop_profile import shop_info
 from app.routers import dashboard
-from app.routers.customers import _get as _get_customer, add_dues
+from app.routers.customers import _get as _get_customer
+from app.routers.customers import add_dues
+from app.search import contains_any
+from app.shop_profile import shop_info
 
 router = APIRouter(prefix="/api/admin/invoices", tags=["admin-invoices"])
 
-_staff = require_role(Role.admin, Role.employee)
-_admin = require_role(Role.admin)
 
 Money = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
 MAX_AMOUNT = Decimal("9999999999.99")  # largest value NUMERIC(12,2) can hold
@@ -89,10 +90,6 @@ def _detail(inv: Invoice) -> InvoiceDetail:
                          items=[ItemOut.model_validate(i) for i in inv.items])
 
 
-def _esc(v: str) -> str:
-    return v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
-
 def _get(db: Session, invoice_id: int, lock: bool = False) -> Invoice:
     stmt = select(Invoice).where(Invoice.id == invoice_id).options(selectinload(Invoice.items))
     if lock:
@@ -107,7 +104,7 @@ def _get(db: Session, invoice_id: int, lock: bool = False) -> Invoice:
 def list_invoices(customer_id: int | None = None, status_: InvoiceStatus | None = Query(None, alias="status"),
                   date_from: Date | None = None, date_to: Date | None = None, q: str | None = None,
                   response: Response = None, page: Page = Depends(page_params),
-                  db: Session = Depends(get_session), _: User = Depends(_staff)):
+                  db: Session = Depends(get_session), _: User = Depends(require_staff)):
     stmt = select(Invoice).join(Customer, Invoice.customer_id == Customer.id)
     if customer_id is not None:
         stmt = stmt.where(Invoice.customer_id == customer_id)
@@ -118,14 +115,13 @@ def list_invoices(customer_id: int | None = None, status_: InvoiceStatus | None 
     if date_to:
         stmt = stmt.where(Invoice.date <= date_to)
     if q and q.strip():
-        like = f"%{_esc(q.strip())}%"
-        stmt = stmt.where(or_(Invoice.number.ilike(like, escape="\\"), Customer.name.ilike(like, escape="\\")))
+        stmt = stmt.where(contains_any(q.strip(), Invoice.number, Customer.name))
     rows = paginate(db, stmt.order_by(Invoice.date.desc(), Invoice.id.desc()), page, response).unique().all()
     return [_summary(i) for i in rows]
 
 
 @router.post("", response_model=InvoiceDetail, status_code=status.HTTP_201_CREATED)
-def create_invoice(body: InvoiceCreate, db: Session = Depends(get_session), user: User = Depends(_staff)):
+def create_invoice(body: InvoiceCreate, db: Session = Depends(get_session), user: User = Depends(require_staff)):
     today = dashboard.now_ist().date()
     day = body.date or today
     if day > today + timedelta(days=1):
@@ -161,7 +157,7 @@ def create_invoice(body: InvoiceCreate, db: Session = Depends(get_session), user
         items=[InvoiceItem(description=it.description, quantity=it.quantity, unit_price=it.unit_price,
                            tax_rate=it.tax_rate, line_subtotal=ln.line_subtotal, line_tax=ln.line_tax,
                            position=pos)
-               for pos, (it, ln) in enumerate(zip(body.items, totals.lines))],
+               for pos, (it, ln) in enumerate(zip(body.items, totals.lines, strict=True))],
     )
     db.add(inv)
     db.flush()
@@ -171,12 +167,12 @@ def create_invoice(body: InvoiceCreate, db: Session = Depends(get_session), user
 
 
 @router.get("/{invoice_id}", response_model=InvoiceDetail)
-def get_invoice(invoice_id: int, db: Session = Depends(get_session), _: User = Depends(_staff)):
+def get_invoice(invoice_id: int, db: Session = Depends(get_session), _: User = Depends(require_staff)):
     return _detail(_get(db, invoice_id))
 
 
 @router.get("/{invoice_id}/pdf")
-def invoice_pdf(invoice_id: int, db: Session = Depends(get_session), _: User = Depends(_staff)):
+def invoice_pdf(invoice_id: int, db: Session = Depends(get_session), _: User = Depends(require_staff)):
     inv = _get(db, invoice_id)
     shop = shop_info(db)
     return Response(render_invoice(inv, shop), media_type="application/pdf",
@@ -184,14 +180,14 @@ def invoice_pdf(invoice_id: int, db: Session = Depends(get_session), _: User = D
 
 
 @router.post("/{invoice_id}/cancel", response_model=InvoiceDetail)
-def cancel_invoice(invoice_id: int, db: Session = Depends(get_session), user: User = Depends(_admin)):
+def cancel_invoice(invoice_id: int, db: Session = Depends(get_session), user: User = Depends(require_admin)):
     inv = _get(db, invoice_id, lock=True)
     if inv.status == InvoiceStatus.cancelled:
         raise HTTPException(status.HTTP_409_CONFLICT, "Invoice is already cancelled")
     if inv.dues_added > 0:
         add_dues(db, inv.customer_id, -inv.dues_added)  # clamped at 0
     inv.status = InvoiceStatus.cancelled
-    inv.cancelled_at = datetime.now(timezone.utc)
+    inv.cancelled_at = datetime.now(UTC)
     log_action(db, user, "cancel", "invoice", inv.id)
     db.commit()
     return _detail(_get(db, inv.id))

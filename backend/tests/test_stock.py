@@ -171,7 +171,8 @@ def test_list_filters(client, db, make_user, auth_header):
     _entry(db, date(2026, 12, 10), name="Beta 100%", supplier="Zed")
     _entry(db, date(2026, 12, 20), name="Gamma")
     h = _admin(make_user, auth_header)
-    names = lambda r: [x["item_name"] for x in r.json()]
+    def names(r):
+        return [x["item_name"] for x in r.json()]
     r = client.get(URL, params={"date_from": "2026-12-05", "date_to": "2026-12-15"}, headers=h)
     assert names(r) == ["Beta 100%"]
     assert names(client.get(URL, params={"q": "alpha"}, headers=h)) == ["Alpha cover"]

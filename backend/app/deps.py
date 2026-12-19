@@ -36,3 +36,7 @@ def require_role(*roles: Role):
         return user
 
     return checker
+
+
+require_staff = require_role(Role.admin, Role.employee)
+require_admin = require_role(Role.admin)

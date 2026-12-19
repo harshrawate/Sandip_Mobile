@@ -5,22 +5,21 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field, StringConstraints
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.audit import log_action
 from app.db import get_session
-from app.deps import require_role
+from app.deps import require_admin, require_staff
 from app.models.catalog import Product
 from app.models.stock import StockEntry
-from app.models.user import Role, User
+from app.models.user import User
 from app.pagination import Page, page_params, paginate
 from app.routers import dashboard
+from app.search import contains_any
 
 router = APIRouter(prefix="/api/admin/stock", tags=["admin-stock"])
 
-_staff = require_role(Role.admin, Role.employee)
-_admin = require_role(Role.admin)
 
 ItemName = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
 Quantity = Annotated[int, Field(gt=0, le=1_000_000)]
@@ -72,10 +71,6 @@ class ReportOut(BaseModel):
     model_config = {"populate_by_name": True}
 
 
-def _esc(v: str) -> str:
-    return v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
-
 def period_bounds(period: str, d: date) -> tuple[date, date]:
     """Inclusive first and last day of the day / Monday-Sunday week / month containing d."""
     if period == "day":
@@ -118,16 +113,14 @@ _ORDER = (StockEntry.entry_date.desc(), StockEntry.id.desc())
 @router.get("", response_model=list[StockOut])
 def list_entries(date_from: date | None = None, date_to: date | None = None, q: str | None = None,
                  response: Response = None, page: Page = Depends(page_params),
-                 db: Session = Depends(get_session), _: User = Depends(_staff)):
+                 db: Session = Depends(get_session), _: User = Depends(require_staff)):
     stmt = select(StockEntry)
     if date_from:
         stmt = stmt.where(StockEntry.entry_date >= date_from)
     if date_to:
         stmt = stmt.where(StockEntry.entry_date <= date_to)
     if q and q.strip():
-        like = f"%{_esc(q.strip())}%"
-        stmt = stmt.where(or_(StockEntry.item_name.ilike(like, escape="\\"),
-                              StockEntry.supplier.ilike(like, escape="\\")))
+        stmt = stmt.where(contains_any(q.strip(), StockEntry.item_name, StockEntry.supplier))
     return paginate(db, stmt.order_by(*_ORDER), page, response).all()
 
 
@@ -135,7 +128,7 @@ def list_entries(date_from: date | None = None, date_to: date | None = None, q: 
 @router.get("/report", response_model=ReportOut, response_model_by_alias=True)
 def report(period: Literal["day", "week", "month"], date: date | None = None,
            response: Response = None, page: Page = Depends(page_params),
-           db: Session = Depends(get_session), _: User = Depends(_staff)):
+           db: Session = Depends(get_session), _: User = Depends(require_staff)):
     day = date or dashboard.now_ist().date()
     start, end = period_bounds(period, day)
     # Totals below cover the whole period; only the entries list is paged (X-Total-Count = all entries).
@@ -154,7 +147,7 @@ def report(period: Literal["day", "week", "month"], date: date | None = None,
 
 
 @router.post("", response_model=StockOut, status_code=status.HTTP_201_CREATED)
-def create_entry(body: StockCreate, db: Session = Depends(get_session), user: User = Depends(_staff)):
+def create_entry(body: StockCreate, db: Session = Depends(get_session), user: User = Depends(require_staff)):
     _check_date(body.entry_date)
     _check_product(db, body.product_id)
     e = StockEntry(**body.model_dump(), created_by=user.id)
@@ -168,7 +161,7 @@ def create_entry(body: StockCreate, db: Session = Depends(get_session), user: Us
 
 @router.patch("/{entry_id}", response_model=StockOut)
 def update_entry(entry_id: int, body: StockUpdate, db: Session = Depends(get_session),
-                 user: User = Depends(_admin)):
+                 user: User = Depends(require_admin)):
     e = _get(db, entry_id)
     data = body.model_dump(exclude_unset=True)
     if data.get("entry_date"):
@@ -185,7 +178,7 @@ def update_entry(entry_id: int, body: StockUpdate, db: Session = Depends(get_ses
 
 
 @router.delete("/{entry_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_entry(entry_id: int, db: Session = Depends(get_session), user: User = Depends(_admin)):
+def delete_entry(entry_id: int, db: Session = Depends(get_session), user: User = Depends(require_admin)):
     e = _get(db, entry_id)
     db.delete(e)
     log_action(db, user, "delete", "stock_entry", entry_id)

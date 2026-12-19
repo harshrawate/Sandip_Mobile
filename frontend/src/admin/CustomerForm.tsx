@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ButtonSpinner } from "../components/Loader";
 import { normalizePhone } from "../lib/format";
+import { isMoney } from "../lib/invoiceMath";
 
 export interface Customer {
   id: number;
@@ -20,8 +21,6 @@ export interface CustomerValues {
   note: string;
 }
 
-const input = "min-h-[44px] w-full rounded-lg border px-3 text-base";
-const MONEY = /^\d+(\.\d{1,2})?$/;
 
 export function CustomerForm({
   initial,
@@ -49,7 +48,7 @@ export function CustomerForm({
     const p = normalizePhone(phone);
     if (!p) return setProblem("Enter a valid 10-digit mobile number.");
     const d = dues.trim() === "" ? "0" : dues.trim();
-    if (!MONEY.test(d)) return setProblem("Dues must be an amount like 1500 or 1500.50.");
+    if (!isMoney(d)) return setProblem("Dues must be an amount like 1500 or 1500.50.");
     setProblem("");
     const all: CustomerValues = { name: name.trim(), phone: p, address: address.trim(), dues: d, note: note.trim() };
     if (!initial) return onSubmit(all);
@@ -64,24 +63,24 @@ export function CustomerForm({
   return (
     <form onSubmit={submit} noValidate className="mb-4 flex flex-col gap-3 rounded-xl border bg-white p-3">
       <div>
-        <label htmlFor="cf-name" className="mb-1 block text-sm font-medium">Name</label>
-        <input id="cf-name" className={input} value={name} onChange={(e) => setName(e.target.value)} />
+        <label htmlFor="cf-name" className="field-label">Name</label>
+        <input id="cf-name" className="field-input" value={name} onChange={(e) => setName(e.target.value)} />
       </div>
       <div>
-        <label htmlFor="cf-phone" className="mb-1 block text-sm font-medium">Phone</label>
-        <input id="cf-phone" type="tel" inputMode="tel" className={input} value={phone} onChange={(e) => setPhone(e.target.value)} />
+        <label htmlFor="cf-phone" className="field-label">Phone</label>
+        <input id="cf-phone" type="tel" inputMode="tel" className="field-input" value={phone} onChange={(e) => setPhone(e.target.value)} />
       </div>
       <div>
-        <label htmlFor="cf-address" className="mb-1 block text-sm font-medium">Address</label>
-        <input id="cf-address" className={input} value={address} onChange={(e) => setAddress(e.target.value)} />
+        <label htmlFor="cf-address" className="field-label">Address</label>
+        <input id="cf-address" className="field-input" value={address} onChange={(e) => setAddress(e.target.value)} />
       </div>
       <div>
-        <label htmlFor="cf-dues" className="mb-1 block text-sm font-medium">Dues amount (INR)</label>
-        <input id="cf-dues" inputMode="decimal" className={input} value={dues} onChange={(e) => setDues(e.target.value)} />
+        <label htmlFor="cf-dues" className="field-label">Dues amount (INR)</label>
+        <input id="cf-dues" inputMode="decimal" className="field-input" value={dues} onChange={(e) => setDues(e.target.value)} />
       </div>
       <div>
-        <label htmlFor="cf-note" className="mb-1 block text-sm font-medium">Note</label>
-        <input id="cf-note" className={input} value={note} onChange={(e) => setNote(e.target.value)} />
+        <label htmlFor="cf-note" className="field-label">Note</label>
+        <input id="cf-note" className="field-input" value={note} onChange={(e) => setNote(e.target.value)} />
       </div>
       {(problem || error) && <p role="alert" className="text-red-600">{problem || error}</p>}
       <div className="flex gap-2">

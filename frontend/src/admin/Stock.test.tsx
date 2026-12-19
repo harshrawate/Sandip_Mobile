@@ -2,7 +2,8 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api/client";
 import { AuthContext } from "../auth/AuthContext";
-import { Stock as StockPage, todayIST } from "./Stock";
+import { Stock as StockPage } from "./Stock";
+import { todayIST } from "../lib/format";
 
 function Stock({ role = "admin" }: { role?: "admin" | "employee" }) {
   return (

@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { api, ApiError } from "../api/client";
+import { api } from "../api/client";
+import { errorMessage } from "../lib/errors";
 import { useAuth } from "../auth/AuthContext";
 import { ProductSearch } from "../components/ProductSearch";
 import { LoadMore } from "../components/LoadMore";
 import { ButtonSpinner, InlineLoader, SkeletonRows } from "../components/Loader";
+import { isMoney } from "../lib/invoiceMath";
 import { PAGE_SIZE } from "../lib/usePagedList";
-import { formatINR } from "../lib/format";
+import { formatINR, todayIST } from "../lib/format";
 
-export interface StockEntry {
+interface StockEntry {
   id: number;
   entry_date: string;
   item_name: string;
@@ -33,17 +35,6 @@ const PERIODS: { id: Period; label: string }[] = [
   { id: "month", label: "Month" },
 ];
 
-const MONEY = /^\d+(\.\d{1,2})?$/;
-const input = "min-h-[44px] w-full rounded-lg border px-3 text-base";
-
-/** Today's calendar date in India, as YYYY-MM-DD. */
-export function todayIST(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata" }).format(new Date());
-}
-
-function msg(e: unknown, fallback: string): string {
-  return e instanceof ApiError ? e.message : fallback;
-}
 
 /** Exact line total in paise using integers, so no float drift. */
 function lineTotal(qty: number, cost: string): string {
@@ -90,7 +81,7 @@ function StockForm({ initial, saving, error, onSubmit, onCancel }: {
       return setProblem("Quantity must be a whole number from 1 to 1,000,000.");
     }
     const c = cost.trim();
-    if (!MONEY.test(c)) return setProblem("Unit cost must be an amount like 250 or 250.50.");
+    if (!isMoney(c)) return setProblem("Unit cost must be an amount like 250 or 250.50.");
     setProblem("");
     const all: Values = {
       entry_date: date, item_name: item.trim(), product_id: productId ? Number(productId) : null,
@@ -109,11 +100,11 @@ function StockForm({ initial, saving, error, onSubmit, onCancel }: {
   const shown = problem || error;
   return (
     <form onSubmit={submit} noValidate aria-label={initial ? "Edit stock entry" : "New stock entry"} className="mb-4 flex flex-col gap-3 rounded-xl border bg-white p-3">
-      <div><label htmlFor={`${id}-date`} className="mb-1 block text-sm font-medium">Date received</label>
-        <input id={`${id}-date`} type="date" className={input} value={date} onChange={(e) => setDate(e.target.value)} /></div>
-      <div><label htmlFor={`${id}-item`} className="mb-1 block text-sm font-medium">Item name</label>
-        <input id={`${id}-item`} className={input} maxLength={200} value={item} onChange={(e) => setItem(e.target.value)} /></div>
-      <div><div className="mb-1 block text-sm font-medium">Linked product (optional)</div>
+      <div><label htmlFor={`${id}-date`} className="field-label">Date received</label>
+        <input id={`${id}-date`} type="date" className="field-input" value={date} onChange={(e) => setDate(e.target.value)} /></div>
+      <div><label htmlFor={`${id}-item`} className="field-label">Item name</label>
+        <input id={`${id}-item`} className="field-input" maxLength={200} value={item} onChange={(e) => setItem(e.target.value)} /></div>
+      <div><div className="field-label">Linked product (optional)</div>
         {productId ? (
           <div className="flex items-center gap-2">
             <span data-testid="linked-product" className="min-w-0 flex-1 truncate rounded-lg border bg-gray-50 px-3 py-2">{productName}</span>
@@ -122,14 +113,14 @@ function StockForm({ initial, saving, error, onSubmit, onCancel }: {
         ) : (
           <ProductSearch label="Linked product (optional)" placeholder="Search a product to link" onPick={(p) => { setProductId(String(p.id)); setProductName(p.name); }} />
         )}</div>
-      <div><label htmlFor={`${id}-qty`} className="mb-1 block text-sm font-medium">Quantity</label>
-        <input id={`${id}-qty`} inputMode="numeric" className={input} value={qty} onChange={(e) => setQty(e.target.value)} /></div>
-      <div><label htmlFor={`${id}-cost`} className="mb-1 block text-sm font-medium">Unit cost (INR)</label>
-        <input id={`${id}-cost`} inputMode="decimal" className={input} value={cost} onChange={(e) => setCost(e.target.value)} /></div>
-      <div><label htmlFor={`${id}-supplier`} className="mb-1 block text-sm font-medium">Supplier</label>
-        <input id={`${id}-supplier`} className={input} maxLength={200} value={supplier} onChange={(e) => setSupplier(e.target.value)} /></div>
-      <div><label htmlFor={`${id}-note`} className="mb-1 block text-sm font-medium">Note</label>
-        <textarea id={`${id}-note`} className={`${input} py-2`} rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></div>
+      <div><label htmlFor={`${id}-qty`} className="field-label">Quantity</label>
+        <input id={`${id}-qty`} inputMode="numeric" className="field-input" value={qty} onChange={(e) => setQty(e.target.value)} /></div>
+      <div><label htmlFor={`${id}-cost`} className="field-label">Unit cost (INR)</label>
+        <input id={`${id}-cost`} inputMode="decimal" className="field-input" value={cost} onChange={(e) => setCost(e.target.value)} /></div>
+      <div><label htmlFor={`${id}-supplier`} className="field-label">Supplier</label>
+        <input id={`${id}-supplier`} className="field-input" maxLength={200} value={supplier} onChange={(e) => setSupplier(e.target.value)} /></div>
+      <div><label htmlFor={`${id}-note`} className="field-label">Note</label>
+        <textarea id={`${id}-note`} className={`field-input py-2`} rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></div>
       {shown && <p role="alert" className="text-sm text-red-600">{shown}</p>}
       <div className="flex gap-2">
         <button type="submit" disabled={saving} aria-busy={saving} className="min-h-[48px] flex-1 rounded-lg bg-gray-900 px-4 text-base font-semibold text-white disabled:opacity-50">{saving && <ButtonSpinner />}{initial ? "Save entry" : "Add entry"}</button>
@@ -216,7 +207,7 @@ export function Stock() {
       keep.current = report?.entries.length ?? 0;
       setReload((n) => n + 1);
     } catch (e) {
-      setFormError(msg(e, "Could not save the entry."));
+      setFormError(errorMessage(e, "Could not save the entry."));
     }
     setBusy(false);
   }
@@ -231,7 +222,7 @@ export function Stock() {
       keep.current = report?.entries.length ?? 0;
       setReload((n) => n + 1);
     } catch (e) {
-      setFormError(msg(e, "Could not save the entry."));
+      setFormError(errorMessage(e, "Could not save the entry."));
     }
     setBusy(false);
   }
@@ -246,7 +237,7 @@ export function Stock() {
       keep.current = report?.entries.length ?? 0;
       setReload((n) => n + 1);
     } catch (e) {
-      setError(msg(e, "Could not delete the entry."));
+      setError(errorMessage(e, "Could not delete the entry."));
       setDeleting(null);
     }
     setBusy(false);
@@ -257,7 +248,7 @@ export function Stock() {
       <div className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-xl font-semibold">Stock</h1>
         {!adding && (
-          <button onClick={() => { setAdding(true); setEditing(null); setFormError(""); }} className="min-h-[48px] rounded-lg bg-gray-900 px-5 text-base font-semibold text-white">Add stock entry</button>
+          <button onClick={() => { setAdding(true); setEditing(null); setFormError(""); }} className="btn-add">Add stock entry</button>
         )}
       </div>
       {adding && <StockForm saving={busy} error={formError} onSubmit={create} onCancel={() => setAdding(false)} />}
@@ -269,8 +260,8 @@ export function Stock() {
         ))}
       </div>
       <div className="mb-3">
-        <label htmlFor="stock-date" className="mb-1 block text-sm font-medium">Date</label>
-        <input id="stock-date" type="date" className={input} value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
+        <label htmlFor="stock-date" className="field-label">Date</label>
+        <input id="stock-date" type="date" className="field-input" value={date} onChange={(e) => e.target.value && setDate(e.target.value)} />
       </div>
 
       {error && <p role="alert" className="mb-2 text-red-600">{error}</p>}

@@ -1,27 +1,24 @@
 import re
 from decimal import Decimal
-from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.audit import log_action
-from app.config import settings
 from app.db import get_session
-from app.deps import require_role
-from app.images import save_image
-from app.pagination import Page, page_params, paginate
+from app.deps import require_admin, require_staff
+from app.images import commit_or_discard, remove_upload, store_upload
 from app.models.catalog import Category, Product, ProductImage
-from app.models.user import Role, User
+from app.models.user import User
+from app.pagination import Page, page_params, paginate
 from app.schemas.product import ProductCreate, ProductOut, ProductUpdate
+from app.search import contains_any, escape_like
 
 public_router = APIRouter(prefix="/api/products", tags=["products"])
 admin_router = APIRouter(prefix="/api/admin/products", tags=["admin-products"])
 
-_staff = require_role(Role.admin, Role.employee)
-_admin = require_role(Role.admin)
 
 
 def _out(p: Product) -> ProductOut:
@@ -49,10 +46,6 @@ def _unique_slug(db: Session, name: str, exclude_id: int | None = None) -> str:
             return slug
         slug = f"{base}-{n}"
         n += 1
-
-
-def _esc(v: str) -> str:
-    return v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
 
 
 def _base_query():
@@ -88,11 +81,9 @@ def list_products(
     if category:
         stmt = stmt.join(Category, Category.id == Product.category_id).where(Category.slug == category)
     if q:
-        like = f"%{_esc(q)}%"
-        stmt = stmt.where(or_(Product.name.ilike(like, escape="\\"),
-                              Product.brand.ilike(like, escape="\\")))
+        stmt = stmt.where(contains_any(q, Product.name, Product.brand))
     if brand:
-        stmt = stmt.where(Product.brand.ilike(_esc(brand), escape="\\"))
+        stmt = stmt.where(Product.brand.ilike(escape_like(brand), escape="\\"))
     if min_price is not None:
         stmt = stmt.where(Product.price >= min_price)
     if max_price is not None:
@@ -114,8 +105,7 @@ def list_brands(category: str | None = None, q: str | None = None, db: Session =
     if category:
         stmt = stmt.join(Category, Category.id == Product.category_id).where(Category.slug == category)
     if q:
-        like = f"%{_esc(q)}%"
-        stmt = stmt.where(or_(Product.name.ilike(like, escape="\\"), Product.brand.ilike(like, escape="\\")))
+        stmt = stmt.where(contains_any(q, Product.name, Product.brand))
     return list(db.scalars(stmt.distinct().order_by(Product.brand)))
 
 
@@ -129,16 +119,15 @@ def get_product(slug: str, db: Session = Depends(get_session)):
 
 @admin_router.get("", response_model=list[ProductOut])
 def admin_list(q: str | None = None, response: Response = None, page: Page = Depends(page_params),
-               db: Session = Depends(get_session), _: User = Depends(_staff)):
+               db: Session = Depends(get_session), _: User = Depends(require_staff)):
     stmt = _base_query()
     if q and q.strip():
-        like = f"%{_esc(q.strip())}%"
-        stmt = stmt.where(or_(Product.name.ilike(like, escape="\\"), Product.brand.ilike(like, escape="\\")))
+        stmt = stmt.where(contains_any(q.strip(), Product.name, Product.brand))
     return [_out(p) for p in paginate(db, stmt.order_by(Product.id.desc()), page, response).all()]
 
 
 @admin_router.post("", response_model=ProductOut, status_code=status.HTTP_201_CREATED)
-def create_product(body: ProductCreate, db: Session = Depends(get_session), user: User = Depends(_staff)):
+def create_product(body: ProductCreate, db: Session = Depends(get_session), user: User = Depends(require_staff)):
     _check_category(db, body.category_id)
     p = Product(**body.model_dump(), slug=_unique_slug(db, body.name))
     db.add(p)
@@ -150,14 +139,14 @@ def create_product(body: ProductCreate, db: Session = Depends(get_session), user
 
 @admin_router.patch("/{product_id}", response_model=ProductOut)
 def update_product(product_id: int, body: ProductUpdate, db: Session = Depends(get_session),
-                   user: User = Depends(_staff)):
+                   user: User = Depends(require_staff)):
     p = _get(db, product_id)
     data = {k: v for k, v in body.model_dump(exclude_unset=True).items()
             if v is not None or k == "mrp"}
     if data.get("category_id") is not None:
         _check_category(db, data["category_id"])
     new_price = data.get("price", p.price)
-    new_mrp = data["mrp"] if "mrp" in data else p.mrp
+    new_mrp = data.get("mrp", p.mrp)
     if new_mrp is not None and new_mrp < new_price:
         raise HTTPException(422, "mrp must be >= price")
     for k, v in data.items():
@@ -169,44 +158,32 @@ def update_product(product_id: int, body: ProductUpdate, db: Session = Depends(g
     return _out(_get(db, p.id))
 
 
-def _remove_file(file_path: str) -> None:
-    (Path(settings.upload_dir) / file_path).unlink(missing_ok=True)
-
-
 @admin_router.delete("/{product_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_product(product_id: int, db: Session = Depends(get_session), user: User = Depends(_admin)):
+def delete_product(product_id: int, db: Session = Depends(get_session), user: User = Depends(require_admin)):
     p = _get(db, product_id)
     files = [i.file_path for i in p.images]
     db.delete(p)
     log_action(db, user, "delete", "product", product_id)
     db.commit()
     for f in files:
-        _remove_file(f)
+        remove_upload(f)
 
 
 @admin_router.post("/{product_id}/images", response_model=ProductOut, status_code=status.HTTP_201_CREATED)
 def add_image(product_id: int, file: UploadFile = File(...), db: Session = Depends(get_session),
-              user: User = Depends(_staff)):
+              user: User = Depends(require_staff)):
     p = _get(db, product_id)
-    try:
-        name = save_image(file, Path(settings.upload_dir))
-    except ValueError as e:
-        raise HTTPException(422, str(e))
+    name = store_upload(file)
     nxt = (db.scalar(select(func.max(ProductImage.sort_order)).where(ProductImage.product_id == p.id)))
     db.add(ProductImage(product_id=p.id, file_path=name, sort_order=0 if nxt is None else nxt + 1))
     log_action(db, user, "update", "product", p.id)
-    try:
-        db.commit()
-    except Exception:
-        db.rollback()
-        _remove_file(name)
-        raise
+    commit_or_discard(db, name)
     return _out(_get(db, p.id))
 
 
 @admin_router.delete("/{product_id}/images/{image_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_image(product_id: int, image_id: int, db: Session = Depends(get_session),
-                 user: User = Depends(_admin)):
+                 user: User = Depends(require_admin)):
     img = db.get(ProductImage, image_id)
     if img is None or img.product_id != product_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Image not found")
@@ -214,4 +191,4 @@ def delete_image(product_id: int, image_id: int, db: Session = Depends(get_sessi
     db.delete(img)
     log_action(db, user, "update", "product", product_id)
     db.commit()
-    _remove_file(file_path)
+    remove_upload(file_path)

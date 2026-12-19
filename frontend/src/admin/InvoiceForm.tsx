@@ -1,23 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { ProductSearch } from "../components/ProductSearch";
-import { api, ApiError } from "../api/client";
+import { api } from "../api/client";
+import { errorMessage } from "../lib/errors";
 import { ButtonSpinner, InlineLoader } from "../components/Loader";
-import { formatINR, normalizePhone } from "../lib/format";
-import { computeTotals, fromPaise, toPaise } from "../lib/invoiceMath";
+import { formatINR, normalizePhone, todayIST } from "../lib/format";
+import { computeTotals, fromPaise, isMoney, toPaise } from "../lib/invoiceMath";
 import type { Customer } from "./CustomerForm";
 
 interface Row { key: number; description: string; quantity: string; unit_price: string; gst: string; custom: string; fromProduct?: boolean }
 
 const GST = ["0", "5", "12", "18", "28"];
-const RATE = /^\d+(\.\d{1,2})?$/;
-const input = "min-h-[44px] w-full rounded-lg border px-3 text-base";
 const money = (p: bigint) => formatINR(fromPaise(p), 2);
-
-/** Today's date in India as YYYY-MM-DD (no UTC Date parsing involved). */
-function todayIST(): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-}
 
 const MAX_QTY = 100000;
 const MAX_PAISE = 999999999999n; // 9,999,999,999.99, the largest amount the backend stores
@@ -27,7 +21,7 @@ const rateOf = (r: Row) => (r.gst === "custom" ? r.custom.trim() : r.gst);
 const newRow = (key: number): Row => ({ key, description: "", quantity: "1", unit_price: "", gst: "0", custom: "" });
 
 function rateHundredths(s: string): bigint | null {
-  if (!RATE.test(s) || Number(s) > 100) return null;
+  if (!isMoney(s) || Number(s) > 100) return null;
   return toPaise(s); // same shape: value * 100
 }
 
@@ -63,7 +57,7 @@ function CustomerPicker({ value, onChange }: { value: Customer | null; onChange:
       onChange(await api.post<Customer>("/api/admin/customers", { name: name.trim(), phone: p }));
       setAdding(false);
     } catch (e) {
-      setErr(e instanceof ApiError ? e.message : "Could not create the customer.");
+      setErr(errorMessage(e, "Could not create the customer."));
     }
     setSaving(false);
   }
@@ -78,7 +72,7 @@ function CustomerPicker({ value, onChange }: { value: Customer | null; onChange:
   }
   return (
     <div>
-      <input aria-label="Search customers" type="search" placeholder="Search name or phone" className={input} value={q} onChange={(e) => setQ(e.target.value)} />
+      <input aria-label="Search customers" type="search" placeholder="Search name or phone" className="field-input" value={q} onChange={(e) => setQ(e.target.value)} />
       {loading && <InlineLoader label="Searching" />}
       {results.length > 0 && (
         <ul className="mt-1 divide-y rounded-lg border bg-white">
@@ -92,8 +86,8 @@ function CustomerPicker({ value, onChange }: { value: Customer | null; onChange:
       {!adding && <button type="button" className="mt-2 min-h-[44px] rounded-lg border px-4" onClick={() => setAdding(true)}>Add new customer</button>}
       {adding && (
         <div className="mt-2 flex flex-col gap-2 rounded-lg border bg-gray-50 p-3">
-          <input aria-label="New customer name" placeholder="Name" className={input} value={name} onChange={(e) => setName(e.target.value)} />
-          <input aria-label="New customer phone" type="tel" inputMode="tel" placeholder="Mobile number" className={input} value={phone} onChange={(e) => setPhone(e.target.value)} />
+          <input aria-label="New customer name" placeholder="Name" className="field-input" value={name} onChange={(e) => setName(e.target.value)} />
+          <input aria-label="New customer phone" type="tel" inputMode="tel" placeholder="Mobile number" className="field-input" value={phone} onChange={(e) => setPhone(e.target.value)} />
           {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
           <div className="flex gap-2">
             <button type="button" disabled={saving} aria-busy={saving} onClick={create} className="min-h-[44px] flex-1 rounded-lg bg-gray-900 px-4 text-white disabled:opacity-50">{saving && <ButtonSpinner />}Save customer</button>
@@ -174,7 +168,7 @@ export function InvoiceForm() {
       });
       navigate(`/admin/invoices/${inv.id}`);
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Could not create the invoice.");
+      setError(errorMessage(e, "Could not create the invoice."));
       submitting.current = false;
       setBusy(false);
     }
@@ -194,8 +188,8 @@ export function InvoiceForm() {
       </section>
 
       <div>
-        <label htmlFor="inv-date" className="mb-1 block text-sm font-medium">Date</label>
-        <input id="inv-date" type="date" className={input} value={date} onChange={(e) => setDate(e.target.value)} />
+        <label htmlFor="inv-date" className="field-label">Date</label>
+        <input id="inv-date" type="date" className="field-input" value={date} onChange={(e) => setDate(e.target.value)} />
       </div>
 
       <section className="flex flex-col gap-3">
@@ -209,17 +203,17 @@ export function InvoiceForm() {
                 placeholder="Search a product (optional)"
                 onPick={(p) => setRow(r.key, { description: p.name, unit_price: p.price.replace(/\.00$/, ""), fromProduct: true })}
               />
-              <input aria-label={`Description ${n}`} placeholder="Description" maxLength={200} className={input} value={r.description} onChange={(e) => setRow(r.key, { description: e.target.value })} />
+              <input aria-label={`Description ${n}`} placeholder="Description" maxLength={200} className="field-input" value={r.description} onChange={(e) => setRow(r.key, { description: e.target.value })} />
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                <input aria-label={`Quantity ${n}`} inputMode="numeric" placeholder="Qty" className={input} value={r.quantity} onChange={(e) => setRow(r.key, { quantity: e.target.value })} />
-                <input aria-label={`Price (excl. GST) ${n}`} inputMode="decimal" placeholder="Price (excl. GST)" className={input} value={r.unit_price} onChange={(e) => setRow(r.key, { unit_price: e.target.value, fromProduct: false })} />
-                <select aria-label={`GST % ${n}`} className={`${input} col-span-2 sm:col-span-1`} value={r.gst} onChange={(e) => setRow(r.key, { gst: e.target.value })}>
+                <input aria-label={`Quantity ${n}`} inputMode="numeric" placeholder="Qty" className="field-input" value={r.quantity} onChange={(e) => setRow(r.key, { quantity: e.target.value })} />
+                <input aria-label={`Price (excl. GST) ${n}`} inputMode="decimal" placeholder="Price (excl. GST)" className="field-input" value={r.unit_price} onChange={(e) => setRow(r.key, { unit_price: e.target.value, fromProduct: false })} />
+                <select aria-label={`GST % ${n}`} className={`field-input col-span-2 sm:col-span-1`} value={r.gst} onChange={(e) => setRow(r.key, { gst: e.target.value })}>
                   {GST.map((g) => <option key={g} value={g}>{`${g}%`}</option>)}
                   <option value="custom">Custom</option>
                 </select>
               </div>
               {r.gst === "custom" && (
-                <input aria-label={`Custom GST % ${n}`} inputMode="decimal" placeholder="GST % (0-100)" className={input} value={r.custom} onChange={(e) => setRow(r.key, { custom: e.target.value })} />
+                <input aria-label={`Custom GST % ${n}`} inputMode="decimal" placeholder="GST % (0-100)" className="field-input" value={r.custom} onChange={(e) => setRow(r.key, { custom: e.target.value })} />
               )}
               {r.fromProduct && Number(rateOf(r)) > 0 && (
                 <p className="text-sm text-amber-700">Catalog price may already include GST. Check the price before adding GST on top.</p>
@@ -235,12 +229,12 @@ export function InvoiceForm() {
 
       <div className="grid grid-cols-2 gap-3">
         <div>
-          <label htmlFor="inv-discount" className="mb-1 block text-sm font-medium">Discount</label>
-          <input id="inv-discount" inputMode="decimal" placeholder="0" className={input} value={discount} onChange={(e) => setDiscount(e.target.value)} />
+          <label htmlFor="inv-discount" className="field-label">Discount</label>
+          <input id="inv-discount" inputMode="decimal" placeholder="0" className="field-input" value={discount} onChange={(e) => setDiscount(e.target.value)} />
         </div>
         <div>
-          <label htmlFor="inv-paid" className="mb-1 block text-sm font-medium">Amount paid</label>
-          <input id="inv-paid" inputMode="decimal" placeholder="0" className={input} value={paid} onChange={(e) => setPaid(e.target.value)} />
+          <label htmlFor="inv-paid" className="field-label">Amount paid</label>
+          <input id="inv-paid" inputMode="decimal" placeholder="0" className="field-input" value={paid} onChange={(e) => setPaid(e.target.value)} />
         </div>
       </div>
 

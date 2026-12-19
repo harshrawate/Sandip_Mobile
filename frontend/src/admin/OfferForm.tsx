@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api/client";
+import { errorMessage } from "../lib/errors";
 import { ButtonSpinner } from "../components/Loader";
 
 export interface AdminOffer {
@@ -14,8 +15,6 @@ export interface AdminOffer {
   created_at: string;
 }
 
-const input = "min-h-[44px] w-full rounded-lg border px-3 text-base";
-const label = "mb-1 block text-sm font-medium";
 const LINK = /^(\/(?!\/)\S*|https?:\/\/\S+)$/;
 
 export function OfferForm({ offer, onSaved, onCancel }: {
@@ -71,7 +70,7 @@ export function OfferForm({ offer, onSaved, onCancel }: {
           } catch (err) {
             throw new ApiError(
               err instanceof ApiError ? err.status : 0,
-              `Your other changes were saved, but the new image failed: ${err instanceof ApiError ? err.message : "upload error"}`,
+              `Your other changes were saved, but the new image failed: ${errorMessage(err, "upload error")}`,
             );
           }
         }
@@ -87,7 +86,7 @@ export function OfferForm({ offer, onSaved, onCancel }: {
       }
       onSaved(saved);
     } catch (err) {
-      setServerError(err instanceof ApiError ? err.message : "Could not save the offer.");
+      setServerError(errorMessage(err, "Could not save the offer."));
       setSaving(false);
     }
   }
@@ -101,7 +100,7 @@ export function OfferForm({ offer, onSaved, onCancel }: {
       <h1 className="text-xl font-semibold">{offer ? "Edit offer" : "Add offer"}</h1>
 
       <div>
-        <label htmlFor="of-image" className={label}>Banner image</label>
+        <label htmlFor="of-image" className="field-label">Banner image</label>
         {shown && <img src={shown} alt="Offer preview" className="mb-2 aspect-[16/7] w-full rounded-lg bg-gray-100 object-cover" />}
         <input id="of-image" type="file" accept="image/*" className="min-h-[44px] w-full text-base file:mr-3 file:min-h-[44px] file:rounded-lg file:border file:bg-white file:px-4"
           onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
@@ -109,24 +108,24 @@ export function OfferForm({ offer, onSaved, onCancel }: {
         {err("image")}
       </div>
       <div>
-        <label htmlFor="of-title" className={label}>Title</label>
-        <input id="of-title" maxLength={80} className={input} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <label htmlFor="of-title" className="field-label">Title</label>
+        <input id="of-title" maxLength={80} className="field-input" value={title} onChange={(e) => setTitle(e.target.value)} />
         {err("title")}
       </div>
       <div>
-        <label htmlFor="of-link" className={label}>Link (optional)</label>
-        <input id="of-link" inputMode="url" autoCapitalize="none" className={input} value={link} onChange={(e) => setLink(e.target.value)} />
+        <label htmlFor="of-link" className="field-label">Link (optional)</label>
+        <input id="of-link" inputMode="url" autoCapitalize="none" className="field-input" value={link} onChange={(e) => setLink(e.target.value)} />
         <p className="mt-1 text-xs text-gray-600">Where the banner goes when tapped, e.g. /p/product-name, /c/mobiles or https://example.com.</p>
         {err("link")}
       </div>
       <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label htmlFor="of-start" className={label}>Starts on (optional)</label>
-          <input id="of-start" type="date" className={input} value={starts} onChange={(e) => setStarts(e.target.value)} />
+          <label htmlFor="of-start" className="field-label">Starts on (optional)</label>
+          <input id="of-start" type="date" className="field-input" value={starts} onChange={(e) => setStarts(e.target.value)} />
         </div>
         <div>
-          <label htmlFor="of-end" className={label}>Ends on (optional)</label>
-          <input id="of-end" type="date" className={input} value={ends} onChange={(e) => setEnds(e.target.value)} />
+          <label htmlFor="of-end" className="field-label">Ends on (optional)</label>
+          <input id="of-end" type="date" className="field-input" value={ends} onChange={(e) => setEnds(e.target.value)} />
           {err("ends")}
         </div>
       </div>

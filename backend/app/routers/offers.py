@@ -1,5 +1,4 @@
-from datetime import date, datetime, timedelta, timezone
-from pathlib import Path
+from datetime import UTC, date, datetime
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile, status
 from pydantic import ValidationError
@@ -7,26 +6,23 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.audit import log_action
-from app.config import settings
 from app.db import get_session
-from app.deps import require_role
-from app.images import save_image
+from app.deps import require_admin, require_staff
+from app.images import commit_or_discard, remove_upload, store_upload
 from app.models.offer import Offer
-from app.models.user import Role, User
+from app.models.user import User
 from app.pagination import Page, page_params, paginate
+from app.routers.dashboard import IST
 from app.schemas.offer import MoveIn, OfferAdmin, OfferCreate, OfferPublic, OfferUpdate, ReorderIn
 
 public_router = APIRouter(prefix="/api/offers", tags=["offers"])
 admin_router = APIRouter(prefix="/api/admin/offers", tags=["admin-offers"])
 
-_staff = require_role(Role.admin, Role.employee)
-_admin = require_role(Role.admin)
-_IST = timezone(timedelta(hours=5, minutes=30))
 _ORDER = (Offer.sort_order.asc(), Offer.id.asc())
 
 
 def today_ist(now: datetime | None = None) -> date:
-    return (now or datetime.now(timezone.utc)).astimezone(_IST).date()
+    return (now or datetime.now(UTC)).astimezone(IST).date()
 
 
 def _url(path: str) -> str:
@@ -43,23 +39,11 @@ def _adm(o: Offer) -> OfferAdmin:
                       sort_order=o.sort_order, created_at=o.created_at)
 
 
-def _remove_file(name: str | None) -> None:
-    if name:
-        (Path(settings.upload_dir) / name).unlink(missing_ok=True)
-
-
 def _get(db: Session, offer_id: int) -> Offer:
     o = db.get(Offer, offer_id)
     if o is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Offer not found")
     return o
-
-
-def _save(file: UploadFile) -> str:
-    try:
-        return save_image(file, Path(settings.upload_dir))
-    except ValueError as e:
-        raise HTTPException(422, str(e))
 
 
 @public_router.get("", response_model=list[OfferPublic])
@@ -74,7 +58,7 @@ def list_public(db: Session = Depends(get_session)):
 
 @admin_router.get("", response_model=list[OfferAdmin])
 def admin_list(response: Response, page: Page = Depends(page_params), db: Session = Depends(get_session),
-               _: User = Depends(_staff)):
+               _: User = Depends(require_staff)):
     return [_adm(o) for o in paginate(db, select(Offer).order_by(*_ORDER), page, response).all()]
 
 
@@ -82,15 +66,15 @@ def admin_list(response: Response, page: Page = Depends(page_params), db: Sessio
 def create_offer(
     title: str = Form(...), link_url: str = Form(""), starts_on: str = Form(""), ends_on: str = Form(""),
     is_active: bool = Form(True), file: UploadFile = File(...),
-    db: Session = Depends(get_session), user: User = Depends(_staff),
+    db: Session = Depends(get_session), user: User = Depends(require_staff),
 ):
     try:
         body = OfferCreate(title=title, link_url=link_url or None, starts_on=starts_on or None,
                            ends_on=ends_on or None, is_active=is_active)
     except ValidationError as e:
         raise HTTPException(422, "; ".join(f"{err['loc'][0] if err['loc'] else 'body'}: {err['msg']}"
-                                           for err in e.errors()))
-    name = _save(file)
+                                           for err in e.errors())) from None
+    name = store_upload(file)
     try:
         nxt = db.scalar(select(func.max(Offer.sort_order)))
         o = Offer(**body.model_dump(), image_path=name, sort_order=0 if nxt is None else nxt + 1)
@@ -100,13 +84,13 @@ def create_offer(
         db.commit()
     except Exception:
         db.rollback()
-        _remove_file(name)
+        remove_upload(name)
         raise
     return _adm(o)
 
 
 @admin_router.post("/reorder", status_code=status.HTTP_204_NO_CONTENT)
-def reorder(body: ReorderIn, db: Session = Depends(get_session), user: User = Depends(_staff)):
+def reorder(body: ReorderIn, db: Session = Depends(get_session), user: User = Depends(require_staff)):
     offers = {o.id: o for o in db.scalars(select(Offer))}
     if len(set(body.ids)) != len(body.ids) or set(body.ids) != set(offers):
         raise HTTPException(422, "ids must list every offer exactly once")
@@ -117,7 +101,7 @@ def reorder(body: ReorderIn, db: Session = Depends(get_session), user: User = De
 
 
 @admin_router.post("/{offer_id}/move", response_model=list[OfferAdmin])
-def move(offer_id: int, body: MoveIn, db: Session = Depends(get_session), user: User = Depends(_staff)):
+def move(offer_id: int, body: MoveIn, db: Session = Depends(get_session), user: User = Depends(require_staff)):
     _get(db, offer_id)
     offers = list(db.scalars(select(Offer).order_by(*_ORDER)))
     i = next(n for n, o in enumerate(offers) if o.id == offer_id)
@@ -133,14 +117,14 @@ def move(offer_id: int, body: MoveIn, db: Session = Depends(get_session), user: 
 
 @admin_router.patch("/{offer_id}", response_model=OfferAdmin)
 def update_offer(offer_id: int, body: OfferUpdate, db: Session = Depends(get_session),
-                 user: User = Depends(_staff)):
+                 user: User = Depends(require_staff)):
     o = _get(db, offer_id)
     data = body.model_dump(exclude_unset=True)
     for k in ("title", "is_active", "sort_order"):
         if k in data and data[k] is None:
             del data[k]
-    start = data["starts_on"] if "starts_on" in data else o.starts_on
-    end = data["ends_on"] if "ends_on" in data else o.ends_on
+    start = data.get("starts_on", o.starts_on)
+    end = data.get("ends_on", o.ends_on)
     if start and end and end < start:
         raise HTTPException(422, "ends_on must not be before starts_on")
     for k, v in data.items():
@@ -152,26 +136,21 @@ def update_offer(offer_id: int, body: OfferUpdate, db: Session = Depends(get_ses
 
 @admin_router.post("/{offer_id}/image", response_model=OfferAdmin)
 def replace_image(offer_id: int, file: UploadFile = File(...), db: Session = Depends(get_session),
-                  user: User = Depends(_staff)):
+                  user: User = Depends(require_staff)):
     o = _get(db, offer_id)
-    name = _save(file)
+    name = store_upload(file)
     old, o.image_path = o.image_path, name
     log_action(db, user, "update", "offer", o.id)
-    try:
-        db.commit()
-    except Exception:
-        db.rollback()
-        _remove_file(name)
-        raise
-    _remove_file(old)
+    commit_or_discard(db, name)
+    remove_upload(old)
     return _adm(o)
 
 
 @admin_router.delete("/{offer_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_offer(offer_id: int, db: Session = Depends(get_session), user: User = Depends(_admin)):
+def delete_offer(offer_id: int, db: Session = Depends(get_session), user: User = Depends(require_admin)):
     o = _get(db, offer_id)
     name = o.image_path
     db.delete(o)
     log_action(db, user, "delete", "offer", offer_id)
     db.commit()
-    _remove_file(name)
+    remove_upload(name)

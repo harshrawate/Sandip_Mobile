@@ -4,22 +4,21 @@ from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import or_, select
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.audit import log_action
 from app.db import get_session
-from app.deps import require_role
+from app.deps import require_admin, require_staff
 from app.models.customer import Customer
-from app.models.user import Role, User
+from app.models.user import User
 from app.pagination import Page, page_params, paginate
 from app.phone import normalize_phone
+from app.search import contains_any
 
 router = APIRouter(prefix="/api/admin/customers", tags=["admin-customers"])
 
-_staff = require_role(Role.admin, Role.employee)
-_admin = require_role(Role.admin)
 
 class CustomerOut(BaseModel):
     id: int
@@ -37,7 +36,7 @@ def _phone(v: str) -> str:
     try:
         return normalize_phone(v)
     except ValueError:
-        raise ValueError("Invalid phone number")
+        raise ValueError("Invalid phone number") from None
 
 
 class CustomerCreate(BaseModel):
@@ -70,10 +69,6 @@ class PaymentIn(BaseModel):
     amount: Decimal = Field(gt=0, max_digits=12, decimal_places=2)
 
 
-def _esc(v: str) -> str:
-    return v.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-
-
 def _get(db: Session, customer_id: int, lock: bool = False) -> Customer:
     stmt = select(Customer).where(Customer.id == customer_id).execution_options(populate_existing=True)
     if lock:
@@ -98,19 +93,17 @@ def add_dues(db: Session, customer_id: int, amount: Decimal) -> Customer:
 @router.get("", response_model=list[CustomerOut])
 def list_customers(q: str | None = None, sort: Literal["dues_desc", "name"] = "name",
                    response: Response = None, page: Page = Depends(page_params),
-                   db: Session = Depends(get_session), _: User = Depends(_staff)):
+                   db: Session = Depends(get_session), _: User = Depends(require_staff)):
     stmt = select(Customer)
     if q:
-        like = f"%{_esc(q.strip())}%"
-        stmt = stmt.where(or_(Customer.name.ilike(like, escape="\\"),
-                              Customer.phone.ilike(like, escape="\\")))
+        stmt = stmt.where(contains_any(q.strip(), Customer.name, Customer.phone))
     order = ((Customer.dues.desc(), Customer.name.asc(), Customer.id.asc()) if sort == "dues_desc"
              else (Customer.name.asc(), Customer.id.asc()))
     return paginate(db, stmt.order_by(*order), page, response).all()
 
 
 @router.post("", response_model=CustomerOut, status_code=status.HTTP_201_CREATED)
-def create_customer(body: CustomerCreate, db: Session = Depends(get_session), user: User = Depends(_staff)):
+def create_customer(body: CustomerCreate, db: Session = Depends(get_session), user: User = Depends(require_staff)):
     c = Customer(**body.model_dump())
     db.add(c)
     db.flush()
@@ -122,7 +115,7 @@ def create_customer(body: CustomerCreate, db: Session = Depends(get_session), us
 
 @router.patch("/{customer_id}", response_model=CustomerOut)
 def update_customer(customer_id: int, body: CustomerUpdate, db: Session = Depends(get_session),
-                    user: User = Depends(_staff)):
+                    user: User = Depends(require_staff)):
     c = _get(db, customer_id, lock=True)
     for k, v in body.model_dump(exclude_unset=True).items():
         if v is not None:
@@ -134,7 +127,7 @@ def update_customer(customer_id: int, body: CustomerUpdate, db: Session = Depend
 
 
 @router.delete("/{customer_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_customer(customer_id: int, db: Session = Depends(get_session), user: User = Depends(_admin)):
+def delete_customer(customer_id: int, db: Session = Depends(get_session), user: User = Depends(require_admin)):
     c = _get(db, customer_id)
     try:
         db.delete(c)
@@ -149,7 +142,7 @@ def delete_customer(customer_id: int, db: Session = Depends(get_session), user: 
 
 @router.post("/{customer_id}/payment", response_model=CustomerOut)
 def receive_payment(customer_id: int, body: PaymentIn, db: Session = Depends(get_session),
-                    user: User = Depends(_staff)):
+                    user: User = Depends(require_staff)):
     c = _get(db, customer_id, lock=True)
     if body.amount > c.dues:
         raise HTTPException(422, "Payment is more than the dues")

@@ -1,9 +1,9 @@
-from alembic import context
 from sqlalchemy import create_engine
 
+import app.models  # noqa: F401  (register tables)
+from alembic import context
 from app.config import settings
 from app.db import Base
-import app.models  # noqa: F401  (register tables)
 
 target_metadata = Base.metadata
 

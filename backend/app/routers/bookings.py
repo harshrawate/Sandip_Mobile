@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -7,18 +7,17 @@ from sqlalchemy.orm import Session
 
 from app.audit import log_action
 from app.db import get_session
-from app.deps import require_role
+from app.deps import require_staff
 from app.limiter import limiter
 from app.models.booking import BookingStatus, VisitBooking
 from app.models.catalog import Product
-from app.models.user import Role, User
+from app.models.user import User
 from app.pagination import Page, page_params, paginate
 from app.phone import normalize_phone
 
 public_router = APIRouter(prefix="/api/bookings", tags=["bookings"])
 admin_router = APIRouter(prefix="/api/admin/bookings", tags=["admin-bookings"])
 
-_staff = require_role(Role.admin, Role.employee)
 
 
 class BookingIn(BaseModel):
@@ -66,7 +65,7 @@ class BookingPatch(BaseModel):
 @limiter.limit("5/minute")
 def create_booking(request: Request, body: BookingIn, db: Session = Depends(get_session)):
     if body.website:
-        return BookingPublicOut(id=0, status=BookingStatus.new, created_at=datetime.now(timezone.utc))
+        return BookingPublicOut(id=0, status=BookingStatus.new, created_at=datetime.now(UTC))
     if body.product_id is not None:
         p = db.get(Product, body.product_id)
         if p is None or p.is_hidden:
@@ -89,7 +88,7 @@ def _named(db: Session, rows: list[VisitBooking]) -> list[BookingOut]:
 @admin_router.get("", response_model=list[BookingOut])
 def list_bookings(status: BookingStatus | None = None, response: Response = None,
                   page: Page = Depends(page_params), db: Session = Depends(get_session),
-                  _: User = Depends(_staff)):
+                  _: User = Depends(require_staff)):
     q = select(VisitBooking).order_by(VisitBooking.created_at.desc(), VisitBooking.id.desc())
     if status is not None:
         q = q.where(VisitBooking.status == status)
@@ -99,7 +98,7 @@ def list_bookings(status: BookingStatus | None = None, response: Response = None
 
 @admin_router.patch("/{booking_id}", response_model=BookingOut)
 def update_booking(booking_id: int, body: BookingPatch, db: Session = Depends(get_session),
-                   user: User = Depends(_staff)):
+                   user: User = Depends(require_staff)):
     booking = db.get(VisitBooking, booking_id)
     if booking is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Booking not found")

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
+import { errorMessage } from "../lib/errors";
 import { useAuth } from "../auth/AuthContext";
 import { ButtonSpinner, InlineLoader } from "../components/Loader";
 import { useShopProfile } from "../shopProfile";
@@ -93,7 +94,7 @@ export function InvoiceDetail() {
       setConfirming(false);
       setNotice("Invoice cancelled.");
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Could not cancel the invoice.");
+      setError(errorMessage(e, "Could not cancel the invoice."));
     }
     setCancelling(false);
   }
