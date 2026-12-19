@@ -17,6 +17,8 @@ vi.mock("../api/client", async (orig) => ({
   ...(await orig<typeof import("../api/client")>()),
   api: {
     get: vi.fn(() => new Promise(() => {})),
+    getPage: vi.fn(() => new Promise(() => {})),
+    getWithTotal: vi.fn(() => new Promise(() => {})),
     post: vi.fn(() => new Promise(() => {})),
     patch: vi.fn(() => new Promise(() => {})),
     del: vi.fn(() => new Promise(() => {})),

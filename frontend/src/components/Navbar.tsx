@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { SHOP_NAME } from "../shopConfig";
+import { useShopProfile } from "../shopProfile";
 
 const LINKS = [
   { to: "/", label: "Home" },
@@ -15,6 +15,7 @@ function shopActive(pathname: string) {
 }
 
 export function Navbar() {
+  const shop = useShopProfile();
   const [open, setOpen] = useState(false);
   const { pathname } = useLocation();
   const btnRef = useRef<HTMLButtonElement>(null);
@@ -39,7 +40,7 @@ export function Navbar() {
     <header className="sticky top-0 z-30 border-b border-gray-200 bg-white">
       <div className="mx-auto flex max-w-[1200px] items-center justify-between px-4">
         <Link to="/" className="tap text-lg font-bold text-brand-700">
-          {SHOP_NAME}
+          {shop.name}
         </Link>
         <button
           ref={btnRef}

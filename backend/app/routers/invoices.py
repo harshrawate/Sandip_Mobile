@@ -8,14 +8,15 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.audit import log_action
-from app.config import settings
 from app.db import get_session
 from app.deps import require_role
 from app.invoice_math import ItemIn, compute
 from app.models.customer import Customer
 from app.models.invoice import Invoice, InvoiceItem, InvoiceStatus, invoice_number_seq
 from app.models.user import Role, User
-from app.pdf import ShopInfo, render_invoice
+from app.pagination import Page, page_params, paginate
+from app.pdf import render_invoice
+from app.shop_profile import shop_info
 from app.routers import dashboard
 from app.routers.customers import _get as _get_customer, add_dues
 
@@ -105,6 +106,7 @@ def _get(db: Session, invoice_id: int, lock: bool = False) -> Invoice:
 @router.get("", response_model=list[InvoiceSummary])
 def list_invoices(customer_id: int | None = None, status_: InvoiceStatus | None = Query(None, alias="status"),
                   date_from: Date | None = None, date_to: Date | None = None, q: str | None = None,
+                  response: Response = None, page: Page = Depends(page_params),
                   db: Session = Depends(get_session), _: User = Depends(_staff)):
     stmt = select(Invoice).join(Customer, Invoice.customer_id == Customer.id)
     if customer_id is not None:
@@ -118,7 +120,7 @@ def list_invoices(customer_id: int | None = None, status_: InvoiceStatus | None 
     if q and q.strip():
         like = f"%{_esc(q.strip())}%"
         stmt = stmt.where(or_(Invoice.number.ilike(like, escape="\\"), Customer.name.ilike(like, escape="\\")))
-    rows = db.scalars(stmt.order_by(Invoice.date.desc(), Invoice.id.desc())).unique().all()
+    rows = paginate(db, stmt.order_by(Invoice.date.desc(), Invoice.id.desc()), page, response).unique().all()
     return [_summary(i) for i in rows]
 
 
@@ -176,8 +178,7 @@ def get_invoice(invoice_id: int, db: Session = Depends(get_session), _: User = D
 @router.get("/{invoice_id}/pdf")
 def invoice_pdf(invoice_id: int, db: Session = Depends(get_session), _: User = Depends(_staff)):
     inv = _get(db, invoice_id)
-    shop = ShopInfo(name=settings.shop_name, address=settings.shop_address, phone=settings.shop_phone,
-                    gstin=settings.shop_gstin)
+    shop = shop_info(db)
     return Response(render_invoice(inv, shop), media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="{inv.number}.pdf"'})
 

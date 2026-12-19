@@ -1,20 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { useState } from "react";
 import { api, ApiError } from "../api/client";
-import { ButtonSpinner, SkeletonRows } from "../components/Loader";
+import { LoadMore } from "../components/LoadMore";
+import { ButtonSpinner, InlineLoader, SkeletonRows } from "../components/Loader";
+import { usePagedList } from "../lib/usePagedList";
 
 type Status = "new" | "contacted" | "visited" | "closed";
 export interface Booking {
   id: number;
   product_id: number | null;
+  product_name?: string | null;
   name: string;
   phone: string;
   status: Status;
   note: string;
   created_at: string;
-}
-interface ProductLite {
-  id: number;
-  name: string;
 }
 
 const STATUSES: Status[] = ["new", "contacted", "visited", "closed"];
@@ -92,26 +91,11 @@ function BookingCard({ booking, productName }: { booking: Booking; productName?:
 
 export function Bookings() {
   const [filter, setFilter] = useState<Status | "all">("all");
-  const [bookings, setBookings] = useState<Booking[] | null>(null);
-  const [names, setNames] = useState<Record<number, string>>({});
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    api
-      .get<ProductLite[]>("/api/admin/products")
-      .then((ps) => setNames(Object.fromEntries(ps.map((p) => [p.id, p.name]))))
-      .catch(() => {});
-  }, []);
-
-  const load = useCallback(() => {
-    setBookings(null);
-    setError("");
-    api
-      .get<Booking[]>(`/api/admin/bookings${filter === "all" ? "" : `?status=${filter}`}`)
-      .then(setBookings)
-      .catch(() => setError("Could not load bookings."));
-  }, [filter]);
-  useEffect(load, [load]);
+  const { items: bookings, total, loading, loadingMore, error: failed, moreError, loadMore } =
+    usePagedList<Booking>(`/api/admin/bookings${filter === "all" ? "" : `?status=${filter}`}`, {
+      resetKey: filter,
+    });
+  const error = failed ? "Could not load bookings." : "";
 
   return (
     <div className="p-4">
@@ -130,12 +114,16 @@ export function Bookings() {
       </div>
       {error && <p role="alert" className="text-red-600">{error}</p>}
       {bookings === null && !error && <SkeletonRows count={3} />}
+      {bookings !== null && loading && !error && <InlineLoader label="Updating list" />}
       {bookings && bookings.length === 0 && <p className="text-gray-600">No bookings.</p>}
       <ul className="flex flex-col gap-3">
         {bookings?.map((b) => (
-          <BookingCard key={b.id} booking={b} productName={b.product_id ? names[b.product_id] : undefined} />
+          <BookingCard key={b.id} booking={b} productName={b.product_name ?? undefined} />
         ))}
       </ul>
+      {bookings !== null && !error && !loading && (
+        <LoadMore shown={bookings.length} total={total} loading={loadingMore} error={moreError} onClick={loadMore} />
+      )}
     </div>
   );
 }

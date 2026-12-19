@@ -63,4 +63,33 @@ describe("api client", () => {
     expect(refreshCalls).toHaveLength(1);
     expect(out).toHaveBeenCalledTimes(1);
   });
+
+  it("getPage_returns_items_and_total_from_header", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify([{ id: 1 }]), { status: 200, headers: { "X-Total-Count": "42" } }),
+    );
+    expect(await api.getPage<{ id: number }>("/api/x?limit=1")).toEqual({ items: [{ id: 1 }], total: 42 });
+  });
+
+  it("getPage_falls_back_to_length_without_header", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json(200, [{ id: 1 }, { id: 2 }]));
+    expect((await api.getPage("/api/x")).total).toBe(2);
+  });
+
+  it("getWithTotal_keeps_object_body", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(
+      new Response(JSON.stringify({ entries: [] }), { status: 200, headers: { "X-Total-Count": "7" } }),
+    );
+    expect(await api.getWithTotal<{ entries: unknown[] }>("/api/r")).toEqual({ data: { entries: [] }, total: 7 });
+  });
+
+  it("missing_header_on_full_page_keeps_load_more_possible", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json(200, [{ id: 3 }, { id: 4 }]));
+    expect((await api.getPage("/api/x?limit=2&offset=2")).total).toBe(5);
+  });
+
+  it("missing_header_on_stock_report_uses_entries", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json(200, { entries: [{ id: 1 }] }));
+    expect((await api.getWithTotal("/api/r?limit=20&offset=0")).total).toBe(1);
+  });
 });

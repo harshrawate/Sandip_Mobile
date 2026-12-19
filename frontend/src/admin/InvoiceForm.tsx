@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
+import { ProductSearch } from "../components/ProductSearch";
 import { api, ApiError } from "../api/client";
 import { ButtonSpinner, InlineLoader } from "../components/Loader";
 import { formatINR, normalizePhone } from "../lib/format";
 import { computeTotals, fromPaise, toPaise } from "../lib/invoiceMath";
 import type { Customer } from "./CustomerForm";
 
-interface ProductLite { id: number; name: string; price: string }
 interface Row { key: number; description: string; quantity: string; unit_price: string; gst: string; custom: string; fromProduct?: boolean }
 
 const GST = ["0", "5", "12", "18", "28"];
@@ -46,7 +46,7 @@ function CustomerPicker({ value, onChange }: { value: Customer | null; onChange:
     let cancelled = false;
     setLoading(true);
     const t = setTimeout(() => {
-      api.get<Customer[]>(`/api/admin/customers?q=${encodeURIComponent(q.trim())}`)
+      api.get<Customer[]>(`/api/admin/customers?q=${encodeURIComponent(q.trim())}&limit=8`)
         .then((l) => { if (!cancelled) { setResults(l.slice(0, 8)); setLoading(false); } })
         .catch(() => { if (!cancelled) { setResults([]); setLoading(false); } });
     }, 250);
@@ -113,19 +113,10 @@ export function InvoiceForm() {
   const [discount, setDiscount] = useState("");
   const [paid, setPaid] = useState("");
   const [addDues, setAddDues] = useState(false);
-  const [products, setProducts] = useState<ProductLite[]>([]);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submitting = useRef(false);
   const nextKey = useRef(2);
-
-  useEffect(() => {
-    let cancelled = false;
-    api.get<ProductLite[]>("/api/admin/products")
-      .then((l) => { if (!cancelled && Array.isArray(l)) setProducts(l); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, []);
 
   const used = rows.filter((r) => !isBlank(r));
   const valid = used.filter((r) => toPaise(r.unit_price) !== null && qtyOk(r.quantity) && rateHundredths(rateOf(r)) !== null);
@@ -213,21 +204,17 @@ export function InvoiceForm() {
           const n = idx + 1;
           return (
             <div key={r.key} className="flex flex-col gap-2 rounded-xl border bg-white p-3">
-              {products.length > 0 && (
-                <select aria-label={`Pick product ${n}`} className={input} value="" onChange={(e) => {
-                  const p = products.find((x) => String(x.id) === e.target.value);
-                  if (p) setRow(r.key, { description: p.name, unit_price: p.price.replace(/\.00$/, ""), fromProduct: true });
-                }}>
-                  <option value="">Pick a product (optional)</option>
-                  {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                </select>
-              )}
+              <ProductSearch
+                label={`Pick product ${n}`}
+                placeholder="Search a product (optional)"
+                onPick={(p) => setRow(r.key, { description: p.name, unit_price: p.price.replace(/\.00$/, ""), fromProduct: true })}
+              />
               <input aria-label={`Description ${n}`} placeholder="Description" maxLength={200} className={input} value={r.description} onChange={(e) => setRow(r.key, { description: e.target.value })} />
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 <input aria-label={`Quantity ${n}`} inputMode="numeric" placeholder="Qty" className={input} value={r.quantity} onChange={(e) => setRow(r.key, { quantity: e.target.value })} />
                 <input aria-label={`Price (excl. GST) ${n}`} inputMode="decimal" placeholder="Price (excl. GST)" className={input} value={r.unit_price} onChange={(e) => setRow(r.key, { unit_price: e.target.value, fromProduct: false })} />
-                <select aria-label={`GST % ${n}`} className={input} value={r.gst} onChange={(e) => setRow(r.key, { gst: e.target.value })}>
-                  {GST.map((g) => <option key={g} value={g}>{g === "0" ? "No GST" : `${g}%`}</option>)}
+                <select aria-label={`GST % ${n}`} className={`${input} col-span-2 sm:col-span-1`} value={r.gst} onChange={(e) => setRow(r.key, { gst: e.target.value })}>
+                  {GST.map((g) => <option key={g} value={g}>{`${g}%`}</option>)}
                   <option value="custom">Custom</option>
                 </select>
               </div>

@@ -20,6 +20,8 @@ const InvoiceDetail = lazy(() => import("./admin/InvoiceDetail").then((m) => ({ 
 const InvoiceForm = lazy(() => import("./admin/InvoiceForm").then((m) => ({ default: m.InvoiceForm })));
 const Invoices = lazy(() => import("./admin/Invoices").then((m) => ({ default: m.Invoices })));
 const Login = lazy(() => import("./admin/Login").then((m) => ({ default: m.Login })));
+const Offers = lazy(() => import("./admin/Offers").then((m) => ({ default: m.Offers })));
+const ShopProfileAdmin = lazy(() => import("./admin/ShopProfileAdmin").then((m) => ({ default: m.ShopProfileAdmin })));
 const Products = lazy(() => import("./admin/Products").then((m) => ({ default: m.Products })));
 const Stock = lazy(() => import("./admin/Stock").then((m) => ({ default: m.Stock })));
 
@@ -59,6 +61,17 @@ export default function App() {
         <Route path="products" element={<Wait><Products /></Wait>} />
         <Route path="bookings" element={<Wait><Bookings /></Wait>} />
         <Route path="customers" element={<Wait><Customers /></Wait>} />
+        <Route path="offers" element={<Wait><Offers /></Wait>} />
+        <Route
+          path="shop-profile"
+          element={
+            <RequireRole roles={["admin"]}>
+              <Wait>
+                <ShopProfileAdmin />
+              </Wait>
+            </RequireRole>
+          }
+        />
         <Route path="stock" element={<Wait><Stock /></Wait>} />
         <Route path="invoices" element={<Wait><Invoices /></Wait>} />
         <Route path="invoices/new" element={<Wait><InvoiceForm /></Wait>} />

@@ -8,7 +8,7 @@ import { Products } from "./Products";
 
 vi.mock("../api/client", async (orig) => ({
   ...(await orig<typeof import("../api/client")>()),
-  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), del: vi.fn() },
+  api: { get: vi.fn(), getPage: vi.fn(), post: vi.fn(), patch: vi.fn(), del: vi.fn() },
 }));
 
 const cats = [{ id: 1, name: "Phones", slug: "phones", sort_order: 1 }];
@@ -108,7 +108,8 @@ describe("ProductForm retry", () => {
 
 describe("Products", () => {
   beforeEach(() => {
-    vi.mocked(api.get).mockImplementation(async (p: string) => (p.includes("categories") ? cats : [saved]) as never);
+    vi.mocked(api.get).mockResolvedValue(cats as never);
+    vi.mocked(api.getPage).mockResolvedValue({ items: [saved], total: 1 } as never);
   });
 
   it("delete_button_hidden_for_employee_role", async () => {

@@ -3,7 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { ButtonSpinner, InlineLoader } from "../components/Loader";
-import { SHOP_NAME } from "../shopConfig";
+import { useShopProfile } from "../shopProfile";
 import { formatINR } from "../lib/format";
 import { balanceDue, StatusBadge } from "./Invoices";
 import { showDate, type InvoiceDetailData } from "./invoiceTypes";
@@ -11,6 +11,7 @@ import { showDate, type InvoiceDetailData } from "./invoiceTypes";
 const m = (v: string) => formatINR(v, 2);
 
 export function InvoiceDetail() {
+  const { name: shopName } = useShopProfile();
   const { id } = useParams();
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
@@ -44,7 +45,7 @@ export function InvoiceDetail() {
   const cancelled = inv.status === "cancelled";
   // The backend always stores customer phones as 10 digits (normalize_phone), so prefix the India code.
   const phone = `91${inv.customer_phone}`;
-  const text = `Invoice ${inv.number} from ${SHOP_NAME}: total ${m(inv.total)}, paid ${m(inv.amount_paid)}, balance due ${m(balance)}. Thank you!`;
+  const text = `Invoice ${inv.number} from ${shopName}: total ${m(inv.total)}, paid ${m(inv.amount_paid)}, balance due ${m(balance)}. Thank you!`;
   const waHref = `https://wa.me/${phone}?text=${encodeURIComponent(text)}`;
   const canShare = typeof navigator !== "undefined" && typeof navigator.share === "function";
 

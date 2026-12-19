@@ -6,7 +6,7 @@ import { Invoices } from "./Invoices";
 
 vi.mock("../api/client", async (orig) => ({
   ...(await orig<typeof import("../api/client")>()),
-  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), del: vi.fn(), getBlob: vi.fn() },
+  api: { get: vi.fn(), getPage: vi.fn(), post: vi.fn(), patch: vi.fn(), del: vi.fn(), getBlob: vi.fn() },
 }));
 
 const inv = {
@@ -18,7 +18,7 @@ const inv = {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(api.get).mockResolvedValue([inv] as never);
+  vi.mocked(api.getPage).mockResolvedValue({ items: [inv], total: 1 } as never);
 });
 
 describe("Invoices", () => {
@@ -32,14 +32,14 @@ describe("Invoices", () => {
   it("list_filters_refetch", async () => {
     render(<MemoryRouter><Invoices /></MemoryRouter>);
     await screen.findByText("INV-0001");
-    expect(api.get).toHaveBeenLastCalledWith("/api/admin/invoices");
+    expect(api.getPage).toHaveBeenLastCalledWith("/api/admin/invoices?limit=20&offset=0");
     fireEvent.click(screen.getByRole("button", { name: "Cancelled" }));
-    await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("/api/admin/invoices?status=cancelled"));
+    await waitFor(() => expect(api.getPage).toHaveBeenLastCalledWith("/api/admin/invoices?status=cancelled&limit=20&offset=0"));
     fireEvent.change(screen.getByLabelText("Search invoices"), { target: { value: "ravi" } });
-    await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("/api/admin/invoices?status=cancelled&q=ravi"));
+    await waitFor(() => expect(api.getPage).toHaveBeenLastCalledWith("/api/admin/invoices?status=cancelled&q=ravi&limit=20&offset=0"));
     fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-12-01" } });
     await waitFor(() =>
-      expect(api.get).toHaveBeenLastCalledWith("/api/admin/invoices?status=cancelled&q=ravi&date_from=2026-12-01"));
+      expect(api.getPage).toHaveBeenLastCalledWith("/api/admin/invoices?status=cancelled&q=ravi&date_from=2026-12-01&limit=20&offset=0"));
   });
 });
 
@@ -47,18 +47,18 @@ describe("Invoices edge cases", () => {
   it("rejects_inverted_date_range_without_fetching", async () => {
     render(<MemoryRouter><Invoices /></MemoryRouter>);
     await screen.findByText("INV-0001");
-    const calls = vi.mocked(api.get).mock.calls.length;
+    const calls = vi.mocked(api.getPage).mock.calls.length;
     fireEvent.change(screen.getByLabelText("From date"), { target: { value: "2026-12-20" } });
     fireEvent.change(screen.getByLabelText("To date"), { target: { value: "2026-12-01" } });
     expect(await screen.findByRole("alert")).toHaveTextContent(/From date/);
-    expect(vi.mocked(api.get).mock.calls.length).toBeLessThanOrEqual(calls + 1); // never fetches the inverted range
-    expect(vi.mocked(api.get)).not.toHaveBeenCalledWith(expect.stringContaining("date_to=2026-12-01"));
+    expect(vi.mocked(api.getPage).mock.calls.length).toBeLessThanOrEqual(calls + 1); // never fetches the inverted range
+    expect(vi.mocked(api.getPage)).not.toHaveBeenCalledWith(expect.stringContaining("date_to=2026-12-01"));
   });
 
   it("clears_stale_list_on_error", async () => {
     render(<MemoryRouter><Invoices /></MemoryRouter>);
     await screen.findByText("INV-0001");
-    vi.mocked(api.get).mockRejectedValue(new Error("x"));
+    vi.mocked(api.getPage).mockRejectedValue(new Error("x"));
     fireEvent.click(screen.getByRole("button", { name: "Active" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(/Could not load/);
     expect(screen.queryByText("INV-0001")).not.toBeInTheDocument();

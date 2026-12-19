@@ -14,6 +14,8 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.models.catalog import Category, Product, ProductImage
+from app.models.offer import Offer
+from app.models.shop_profile import ShopProfile
 from app.models.user import Role, User
 from app.security import hash_password, normalize_email
 
@@ -69,6 +71,29 @@ PRODUCTS = [
 ]
 
 
+OFFERS = [
+    ("Festive sale: up to 30% off mobiles", "/c/mobiles", "#16a34a"),
+    ("Free cover with every phone", "/c/accessories", "#15803d"),
+    ("Home appliance exchange offer", None, "#22a35a"),
+]
+
+# Clearly fake owner so nobody mistakes it for real shop details.
+OWNER = dict(owner_name="Demo Owner (placeholder)", owner_role="Owner",
+             owner_message="This is placeholder text. Replace it from Admin > Shop profile.")
+
+
+def _make_banner(title: str, tint: str, dest_dir: Path) -> str:
+    img = Image.new("RGB", (1200, 525), tint)
+    d = ImageDraw.Draw(img)
+    font = ImageFont.load_default(size=64)
+    d.multiline_text((600, 262), "\n".join(textwrap.wrap(title, width=26)), fill="white", font=font,
+                     anchor="mm", align="center", spacing=16)
+    dest_dir.mkdir(parents=True, exist_ok=True)
+    fname = f"{uuid.uuid4().hex}.webp"
+    img.save(dest_dir / fname, "WEBP", quality=85)
+    return fname
+
+
 def _slugify(name: str) -> str:
     import re
     return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-")
@@ -90,7 +115,7 @@ def run(db: Session, upload_dir: Path) -> dict[str, int]:
     if settings.app_env == "production":
         sys.exit("Refusing to seed demo data: APP_ENV=production")
     upload_dir = Path(upload_dir)
-    counts = {"users": 0, "products": 0, "images": 0}
+    counts = {"users": 0, "products": 0, "images": 0, "offers": 0, "profile": 0}
 
     for name, email, password, role in USERS:
         email = normalize_email(email)
@@ -126,6 +151,21 @@ def run(db: Session, upload_dir: Path) -> dict[str, int]:
             db.add(p)
             counts["products"] += 1
             counts["images"] += 1
+        for i, (title, link, tint) in enumerate(OFFERS):
+            if db.scalar(select(Offer.id).where(Offer.title == title)) is not None:
+                continue
+            fname = _make_banner(title, tint, upload_dir)
+            written.append(upload_dir / fname)
+            db.add(Offer(title=title, link_url=link, image_path=fname, sort_order=i))
+            counts["offers"] += 1
+        profile = db.get(ShopProfile, 1)
+        if profile is None:
+            profile = ShopProfile(id=1)
+            db.add(profile)
+        if not profile.owner_name:  # never overwrite a configured owner
+            for k, v in OWNER.items():
+                setattr(profile, k, v)
+            counts["profile"] = 1
         db.commit()
     except Exception:
         db.rollback()

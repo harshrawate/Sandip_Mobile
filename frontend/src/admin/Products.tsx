@@ -2,42 +2,47 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import type { Category } from "../api/catalog";
-import { ButtonSpinner, SkeletonRows } from "../components/Loader";
+import { LoadMore } from "../components/LoadMore";
+import { ButtonSpinner, InlineLoader, SkeletonRows } from "../components/Loader";
 import { formatINR } from "../lib/format";
+import { usePagedList } from "../lib/usePagedList";
 import { ProductForm, type AdminProduct } from "./ProductForm";
 
 export function Products() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const [products, setProducts] = useState<AdminProduct[] | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<AdminProduct | "new" | null>(null);
   const [error, setError] = useState("");
   const [working, setWorking] = useState<{ id: number; what: "hide" | "delete" } | null>(null);
 
+  const term = search.trim();
+  const { items: products, total, loading, loadingMore, error: loadError, moreError, loadMore, update } =
+    usePagedList<AdminProduct>(`/api/admin/products${term ? `?q=${encodeURIComponent(term)}` : ""}`, {
+      debounceMs: term ? 250 : 0,
+    });
+
   useEffect(() => {
-    Promise.all([api.get<AdminProduct[]>("/api/admin/products"), api.get<Category[]>("/api/categories")])
-      .then(([p, c]) => {
-        setProducts(p);
-        setCategories(c);
-      })
-      .catch(() => setError("Could not load products."));
+    api.get<Category[]>("/api/categories").then(setCategories).catch(() => setError("Could not load categories."));
   }, []);
 
+  function put(p: AdminProduct) {
+    const exists = !!products?.some((x) => x.id === p.id);
+    if (exists) return update((l) => l.map((x) => (x.id === p.id ? p : x)));
+    // A new product only joins the list when it matches the active search (same rule as the server).
+    const t = term.toLowerCase();
+    if (t && !p.name.toLowerCase().includes(t) && !p.brand.toLowerCase().includes(t)) return;
+    update((l) => [p, ...l], 1);
+  }
+
   function upsert(p: AdminProduct) {
-    setProducts((list) => {
-      const l = list ?? [];
-      return l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? p : x)) : [p, ...l];
-    });
+    put(p);
     setEditing(null);
   }
 
   function upsertKeepOpen(p: AdminProduct) {
-    setProducts((list) => {
-      const l = list ?? [];
-      return l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? p : x)) : [p, ...l];
-    });
+    put(p);
   }
 
   async function toggleHidden(p: AdminProduct) {
@@ -59,7 +64,7 @@ export function Products() {
     setWorking({ id: p.id, what: "delete" });
     try {
       await api.del(`/api/admin/products/${p.id}`);
-      setProducts((list) => (list ?? []).filter((x) => x.id !== p.id));
+      update((l) => l.filter((x) => x.id !== p.id), -1);
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not delete product.");
     }
@@ -78,10 +83,7 @@ export function Products() {
     );
   }
 
-  const q = search.trim().toLowerCase();
-  const shown = (products ?? []).filter(
-    (p) => !q || p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q),
-  );
+  const shown = products ?? [];
 
   return (
     <div className="p-4">
@@ -99,15 +101,16 @@ export function Products() {
         onChange={(e) => setSearch(e.target.value)}
         className="mb-4 min-h-[44px] w-full rounded-lg border px-3 text-base"
       />
-      {error && <p role="alert" className="mb-3 text-red-600">{error}</p>}
-      {products === null && !error && <SkeletonRows count={5} />}
+      {(error || loadError) && <p role="alert" className="mb-3 text-red-600">{error || "Could not load products."}</p>}
+      {products === null && !loadError && !error && <SkeletonRows count={5} />}
+      {products !== null && loading && !loadError && <InlineLoader label="Updating list" />}
       {products && shown.length === 0 && <p className="text-gray-600">No products found.</p>}
       <ul className="divide-y rounded-xl border bg-white">
         {shown.map((p) => (
           <li key={p.id} className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center">
             <div className="flex min-w-0 flex-1 items-center gap-3">
               {p.images[0] ? (
-                <img src={p.images[0].url} alt="" className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+                <img src={p.images[0].url} alt="" width={56} height={56} className="h-14 w-14 shrink-0 rounded-lg object-cover" />
               ) : (
                 <div className="h-14 w-14 shrink-0 rounded-lg bg-gray-100" />
               )}
@@ -140,6 +143,9 @@ export function Products() {
           </li>
         ))}
       </ul>
+      {products !== null && !loadError && !loading && (
+        <LoadMore shown={shown.length} total={total} loading={loadingMore} error={moreError} onClick={loadMore} />
+      )}
     </div>
   );
 }

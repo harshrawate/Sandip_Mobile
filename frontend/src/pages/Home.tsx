@@ -26,7 +26,7 @@ export function Home() {
       .then((c) => live && setCats(c))
       .catch(() => live && setError(true));
     api
-      .get<Product[]>("/api/products?featured=true&sort=newest")
+      .get<Product[]>("/api/products?featured=true&sort=newest&limit=100")
       .then((p) => live && setFeatured(p))
       .catch(() => live && setError(true));
     return () => {
@@ -53,7 +53,7 @@ export function Home() {
             onChange={(e) => setQ(e.target.value)}
             type="search"
             aria-label="Search products"
-            placeholder="Search phones, accessories..."
+            placeholder="Search products"
             className="min-h-tap min-w-0 flex-1 rounded-xl border border-gray-300 px-3"
           />
           <button type="submit" className="btn-primary">

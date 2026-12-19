@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { Category as Cat, Product } from "../api/catalog";
 import { FilterSheet, type Filters } from "../components/FilterSheet";
+import { LoadMore } from "../components/LoadMore";
 import { InlineLoader } from "../components/Loader";
 import { ProductCard, ProductGridSkeleton } from "../components/ProductCard";
+import { usePagedList } from "../lib/usePagedList";
 
 export function Category({ title: pageTitle }: { title?: string } = {}) {
   const { categorySlug } = useParams();
@@ -17,10 +19,6 @@ export function Category({ title: pageTitle }: { title?: string } = {}) {
     sort: sp.get("sort") ?? "newest",
   };
 
-  const [products, setProducts] = useState<Product[] | null>(null);
-  const [error, setError] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const scope = useRef("");
   const [title, setTitle] = useState("");
   const [brands, setBrands] = useState<string[]>([]);
   const [showFilters, setShowFilters] = useState(false);
@@ -49,35 +47,25 @@ export function Category({ title: pageTitle }: { title?: string } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categorySlug, q, filters.brand, filters.min_price, filters.max_price, filters.sort]);
 
+  // A new category or search starts clean; changing only filters keeps results visible.
+  const {
+    items: products, total, loading: refreshing, loadingMore, error, moreError, loadMore,
+  } = usePagedList<Product>(`/api/products?${query}`, { resetKey: `${categorySlug ?? ""}|${q}` });
+
+  // Brands come from their own endpoint so the filter lists every brand, not just the loaded pages.
   useEffect(() => {
     let live = true;
-    // A new category or search starts clean; changing only filters keeps results visible.
-    const key = `${categorySlug ?? ""}|${q}`;
-    if (scope.current !== key) {
-      scope.current = key;
-      setProducts(null);
-    }
-    // Keep the previous results on screen while a new filter loads.
-    setRefreshing(true);
-    setError(false);
+    const p = new URLSearchParams();
+    if (categorySlug) p.set("category", categorySlug);
+    if (q) p.set("q", q);
     api
-      .get<Product[]>(`/api/products?${query}`)
-      .then((list) => {
-        if (!live) return;
-        setProducts(list);
-        setRefreshing(false);
-        setBrands((prev) => [...new Set([...prev, ...list.map((p) => p.brand).filter(Boolean)])].sort());
-      })
-      .catch(() => {
-        if (!live) return;
-        setError(true);
-        setRefreshing(false);
-      });
+      .get<string[]>(`/api/products/brands?${p}`)
+      .then((b) => live && setBrands(Array.isArray(b) ? b : []))
+      .catch(() => live && setBrands([]));
     return () => {
       live = false;
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [query]);
+  }, [categorySlug, q]);
 
   function apply(f: Filters) {
     const next = new URLSearchParams(sp);
@@ -118,6 +106,9 @@ export function Category({ title: pageTitle }: { title?: string } = {}) {
             <ProductCard key={p.id} product={p} />
           ))}
         </div>
+      )}
+      {products !== null && !error && !refreshing && (
+        <LoadMore shown={products.length} total={total} loading={loadingMore} error={moreError} onClick={loadMore} />
       )}
       {showFilters && (
         <FilterSheet value={filters} brands={brands} onApply={apply} onClose={() => setShowFilters(false)} />

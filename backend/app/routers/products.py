@@ -3,7 +3,7 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Literal
 
-from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -12,6 +12,7 @@ from app.config import settings
 from app.db import get_session
 from app.deps import require_role
 from app.images import save_image
+from app.pagination import Page, page_params, paginate
 from app.models.catalog import Category, Product, ProductImage
 from app.models.user import Role, User
 from app.schemas.product import ProductCreate, ProductOut, ProductUpdate
@@ -79,6 +80,8 @@ def list_products(
     max_price: Decimal | None = None,
     sort: Literal["price_asc", "price_desc", "newest"] = "newest",
     featured: bool | None = None,
+    response: Response = None,
+    page: Page = Depends(page_params),
     db: Session = Depends(get_session),
 ):
     stmt = _base_query().where(Product.is_hidden.is_(False))
@@ -101,7 +104,19 @@ def list_products(
         "price_desc": (Product.price.desc(), Product.id.asc()),
         "newest": (Product.created_at.desc(), Product.id.desc()),
     }[sort]
-    return [_out(p) for p in db.scalars(stmt.order_by(*order)).all()]
+    return [_out(p) for p in paginate(db, stmt.order_by(*order), page, response).all()]
+
+
+@public_router.get("/brands", response_model=list[str])
+def list_brands(category: str | None = None, q: str | None = None, db: Session = Depends(get_session)):
+    """Distinct non-empty brands of visible products matching the category/search (for the filter sheet)."""
+    stmt = select(Product.brand).where(Product.is_hidden.is_(False), Product.brand != "")
+    if category:
+        stmt = stmt.join(Category, Category.id == Product.category_id).where(Category.slug == category)
+    if q:
+        like = f"%{_esc(q)}%"
+        stmt = stmt.where(or_(Product.name.ilike(like, escape="\\"), Product.brand.ilike(like, escape="\\")))
+    return list(db.scalars(stmt.distinct().order_by(Product.brand)))
 
 
 @public_router.get("/{slug}", response_model=ProductOut)
@@ -113,8 +128,13 @@ def get_product(slug: str, db: Session = Depends(get_session)):
 
 
 @admin_router.get("", response_model=list[ProductOut])
-def admin_list(db: Session = Depends(get_session), _: User = Depends(_staff)):
-    return [_out(p) for p in db.scalars(_base_query().order_by(Product.id.desc())).all()]
+def admin_list(q: str | None = None, response: Response = None, page: Page = Depends(page_params),
+               db: Session = Depends(get_session), _: User = Depends(_staff)):
+    stmt = _base_query()
+    if q and q.strip():
+        like = f"%{_esc(q.strip())}%"
+        stmt = stmt.where(or_(Product.name.ilike(like, escape="\\"), Product.brand.ilike(like, escape="\\")))
+    return [_out(p) for p in paginate(db, stmt.order_by(Product.id.desc()), page, response).all()]
 
 
 @admin_router.post("", response_model=ProductOut, status_code=status.HTTP_201_CREATED)

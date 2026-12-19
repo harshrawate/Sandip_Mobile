@@ -14,14 +14,14 @@ function Customers({ role = "admin" }: { role?: "admin" | "employee" }) {
 
 vi.mock("../api/client", async (orig) => ({
   ...(await orig<typeof import("../api/client")>()),
-  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), del: vi.fn() },
+  api: { get: vi.fn(), getPage: vi.fn(), post: vi.fn(), patch: vi.fn(), del: vi.fn() },
 }));
 
 const ravi = { id: 7, name: "Ravi", phone: "9876543210", address: "Main Rd", dues: "1500.00", note: "", created_at: "2026-12-19T00:00:00Z" };
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(api.get).mockResolvedValue([ravi] as never);
+  vi.mocked(api.getPage).mockResolvedValue({ items: [ravi], total: 1 } as never);
 });
 
 describe("Customers", () => {
@@ -96,7 +96,7 @@ describe("Customers", () => {
     render(<Customers />);
     await screen.findByText("Ravi");
     fireEvent.click(screen.getByRole("switch", { name: "Highest dues first" }));
-    await waitFor(() => expect(api.get).toHaveBeenLastCalledWith("/api/admin/customers?sort=dues_desc"));
+    await waitFor(() => expect(api.getPage).toHaveBeenLastCalledWith("/api/admin/customers?sort=dues_desc&limit=20&offset=0"));
   });
 
   it("edit_name_only_sends_no_dues", async () => {
