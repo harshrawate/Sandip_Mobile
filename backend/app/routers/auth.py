@@ -6,7 +6,8 @@ from sqlalchemy.orm import Session
 from app.db import get_session
 from app.deps import current_user
 from app.limiter import limiter
-from app.models.user import Role, User
+from app.models.user import User
+from app.schemas.user import UserOut
 from app.security import create_token, decode_token, normalize_email, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -24,16 +25,6 @@ class LoginIn(BaseModel):
 
 class RefreshIn(BaseModel):
     refresh_token: str
-
-
-class UserOut(BaseModel):
-    id: int
-    name: str
-    email: str
-    role: Role
-    is_active: bool
-
-    model_config = {"from_attributes": True}
 
 
 def _tokens(user: User) -> dict:

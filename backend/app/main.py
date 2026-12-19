@@ -6,12 +6,13 @@ from slowapi.errors import RateLimitExceeded
 
 from app.config import settings
 from app.limiter import limiter
-from app.routers import auth
+from app.routers import auth, employees
 
 app = FastAPI(title=settings.shop_name)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
 app.include_router(auth.router)
+app.include_router(employees.router)
 
 app.add_middleware(
     CORSMiddleware,
