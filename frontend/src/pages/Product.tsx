@@ -53,7 +53,7 @@ export function Product() {
   const specs = Object.entries(p.specs ?? {});
 
   return (
-    <div className="pb-24">
+    <div>
       {p.images.length > 0 ? (
         <div className="-mx-4 flex snap-x snap-mandatory gap-2 overflow-x-auto px-4" aria-label="Product photos">
           {p.images.map((img, i) => (

@@ -37,7 +37,7 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-30 border-b border-gray-200 bg-white">
-      <div className="mx-auto flex max-w-5xl items-center justify-between px-4">
+      <div className="mx-auto flex max-w-[1200px] items-center justify-between px-4">
         <Link to="/" className="tap text-lg font-bold text-brand-700">
           {SHOP_NAME}
         </Link>

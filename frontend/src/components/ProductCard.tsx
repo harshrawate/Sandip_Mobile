@@ -44,7 +44,7 @@ export function ProductCard({ product }: { product: Product }) {
 
 export function ProductGridSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4" aria-busy="true" aria-label="Loading products">
+    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" aria-busy="true" aria-label="Loading products">
       {Array.from({ length: count }, (_, i) => (
         <div key={i} className="animate-pulse overflow-hidden rounded-xl border border-gray-200">
           <div className="aspect-square bg-gray-100" />

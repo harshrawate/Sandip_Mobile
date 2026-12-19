@@ -96,7 +96,7 @@ export function Category({ title: pageTitle }: { title?: string } = {}) {
       ) : products.length === 0 ? (
         <p className="card text-center text-gray-600">No products found. Try changing the filters.</p>
       ) : (
-        <div data-testid="product-grid" className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+        <div data-testid="product-grid" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
           {products.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}

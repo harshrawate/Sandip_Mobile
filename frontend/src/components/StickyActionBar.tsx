@@ -9,7 +9,7 @@ export function StickyActionBar({ onBook, productName }: Props) {
   const text = productName ? `Hi, I am interested in ${productName}` : "Hi, I have a question";
   return (
     <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white px-3 py-2 shadow-[0_-2px_8px_rgba(0,0,0,0.06)]">
-      <div className="mx-auto grid max-w-5xl grid-cols-2 gap-2">
+      <div className="mx-auto grid max-w-[1200px] grid-cols-2 gap-2">
         <button type="button" onClick={onBook} className="btn-primary">
           Book shop visit
         </button>
