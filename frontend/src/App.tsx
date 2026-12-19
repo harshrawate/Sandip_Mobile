@@ -1,8 +1,10 @@
 import { Route, Routes } from "react-router-dom";
+import { AdminLayout } from "./admin/AdminLayout";
+import { ComingSoon } from "./admin/ComingSoon";
+import { Dashboard } from "./admin/Dashboard";
+import { Login } from "./admin/Login";
 import { RequireRole } from "./auth/RequireRole";
 import { PublicLayout } from "./layouts/PublicLayout";
-import { AdminHome } from "./pages/AdminHome";
-import { AdminLogin } from "./pages/AdminLogin";
 import { Category } from "./pages/Category";
 import { Home } from "./pages/Home";
 import { Product } from "./pages/Product";
@@ -16,15 +18,30 @@ export default function App() {
         <Route path="/search" element={<Category />} />
         <Route path="/p/:slug" element={<Product />} />
       </Route>
-      <Route path="/admin/login" element={<AdminLogin />} />
+      <Route path="/admin/login" element={<Login />} />
       <Route
         path="/admin"
         element={
           <RequireRole roles={["admin", "employee"]}>
-            <AdminHome />
+            <AdminLayout />
           </RequireRole>
         }
-      />
+      >
+        <Route index element={<Dashboard />} />
+        <Route path="products" element={<ComingSoon title="Products" />} />
+        <Route path="bookings" element={<ComingSoon title="Bookings" />} />
+        <Route path="customers" element={<ComingSoon title="Customers" />} />
+        <Route path="stock" element={<ComingSoon title="Stock" />} />
+        <Route path="invoices" element={<ComingSoon title="Invoices" />} />
+        <Route
+          path="employees"
+          element={
+            <RequireRole roles={["admin"]}>
+              <ComingSoon title="Employees" />
+            </RequireRole>
+          }
+        />
+      </Route>
     </Routes>
   );
 }
