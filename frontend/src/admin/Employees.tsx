@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api/client";
-import type { User } from "../auth/AuthContext";
+import { useAuth, type User } from "../auth/AuthContext";
 
 function friendly(e: unknown): string {
   if (e instanceof ApiError) {
@@ -14,6 +14,9 @@ function friendly(e: unknown): string {
 const input = "min-h-[44px] w-full rounded-lg border px-3 text-base";
 
 function EmployeeRow({ emp, onChange, onError }: { emp: User; onChange: (u: User) => void; onError: (m: string) => void }) {
+  const { user } = useAuth();
+  const isSelf = user?.id === emp.id;
+  const [resetOk, setResetOk] = useState(false);
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(emp.name);
   const [email, setEmail] = useState(emp.email);
@@ -47,14 +50,16 @@ function EmployeeRow({ emp, onChange, onError }: { emp: User; onChange: (u: User
     ev.preventDefault();
     if (pw.length < 8) return setPwError("Password must be at least 8 characters.");
     setPwError("");
+    setResetOk(false);
     try {
       await api.post(`/api/employees/${emp.id}/reset-password`, { password: pw });
       setResetting(false);
-      setPw("");
+      setResetOk(true);
       onError("");
     } catch (e) {
       setPwError(friendly(e));
     }
+    setPw("");
   }
 
   return (
@@ -71,12 +76,14 @@ function EmployeeRow({ emp, onChange, onError }: { emp: User; onChange: (u: User
       <div className="mt-2 flex flex-wrap gap-2">
         <button className="min-h-[44px] rounded-lg border px-4" onClick={() => setEditing((v) => !v)} aria-label={`Edit ${emp.name}`}>Edit</button>
         <button className="min-h-[44px] rounded-lg border px-4" onClick={() => setResetting((v) => !v)} aria-label={`Reset password for ${emp.name}`}>Reset password</button>
-        {!confirming && (
+        {isSelf && emp.is_active && <p className="self-center text-sm text-gray-600">You can't deactivate yourself.</p>}
+        {!confirming && !(isSelf && emp.is_active) && (
           <button className="min-h-[44px] rounded-lg border px-4" onClick={() => setConfirming(true)} aria-label={`${emp.is_active ? "Deactivate" : "Activate"} ${emp.name}`}>
             {emp.is_active ? "Deactivate" : "Activate"}
           </button>
         )}
       </div>
+      {resetOk && <p role="status" className="mt-2 text-green-700">Password updated.</p>}
       {confirming && (
         <div role="alertdialog" aria-label="Confirm" className="mt-2 rounded-lg border bg-yellow-50 p-3">
           <p className="mb-2">{emp.is_active ? `Deactivate ${emp.name}? They will not be able to log in.` : `Activate ${emp.name}?`}</p>

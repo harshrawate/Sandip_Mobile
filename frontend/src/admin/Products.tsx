@@ -31,6 +31,13 @@ export function Products() {
     setEditing(null);
   }
 
+  function upsertKeepOpen(p: AdminProduct) {
+    setProducts((list) => {
+      const l = list ?? [];
+      return l.some((x) => x.id === p.id) ? l.map((x) => (x.id === p.id ? p : x)) : [p, ...l];
+    });
+  }
+
   async function toggleHidden(p: AdminProduct) {
     setError("");
     try {
@@ -57,6 +64,7 @@ export function Products() {
         product={editing === "new" ? undefined : editing}
         categories={categories}
         onSaved={upsert}
+        onChanged={upsertKeepOpen}
         onCancel={() => setEditing(null)}
       />
     );

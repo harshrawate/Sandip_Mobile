@@ -1,7 +1,16 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api, ApiError } from "../api/client";
-import { Employees } from "./Employees";
+import { AuthContext } from "../auth/AuthContext";
+import { Employees as EmployeesPage } from "./Employees";
+
+function Employees() {
+  return (
+    <AuthContext.Provider value={{ user: { id: 1, name: "Boss", email: "b@x.com", role: "admin", is_active: true }, loading: false, login: async () => {}, logout: () => {} }}>
+      <EmployeesPage />
+    </AuthContext.Provider>
+  );
+}
 
 vi.mock("../api/client", async (orig) => ({
   ...(await orig<typeof import("../api/client")>()),
@@ -50,6 +59,25 @@ describe("Employees", () => {
     fireEvent.click(screen.getByRole("button", { name: "Yes, confirm" }));
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith("/api/employees/2", { is_active: false }));
     expect(await screen.findByText("Inactive")).toBeInTheDocument();
+  });
+
+  it("cannot_deactivate_self", async () => {
+    vi.mocked(api.get).mockResolvedValue([{ ...sam, id: 1, name: "Boss", email: "b@x.com", role: "admin" }, sam] as never);
+    render(<Employees />);
+    await screen.findByText("Boss");
+    expect(screen.queryByRole("button", { name: "Deactivate Boss" })).toBeNull();
+    expect(screen.getByText("You can't deactivate yourself.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Deactivate Sam" })).toBeInTheDocument();
+  });
+
+  it("reset_password_shows_success", async () => {
+    vi.mocked(api.post).mockResolvedValue(sam);
+    render(<Employees />);
+    await screen.findByText("Sam");
+    fireEvent.click(screen.getByRole("button", { name: "Reset password for Sam" }));
+    fireEvent.change(screen.getByLabelText("New password"), { target: { value: "newpassword1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Set new password" }));
+    expect(await screen.findByText("Password updated.")).toBeInTheDocument();
   });
 
   it("has_no_delete_button", async () => {

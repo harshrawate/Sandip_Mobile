@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import type { Category, ProductImage } from "../api/catalog";
@@ -24,13 +24,17 @@ interface Props {
   product?: AdminProduct;
   categories: Category[];
   onSaved: (p: AdminProduct) => void;
+  /** Called whenever the product changes on the server without the form closing. */
+  onChanged?: (p: AdminProduct) => void;
   onCancel: () => void;
 }
 
 const input = "min-h-[44px] w-full rounded-lg border px-3 text-base";
+const MONEY = /^\d+(\.\d{1,2})?$/;
 const label = "mb-1 block text-sm font-medium";
 
-export function ProductForm({ product, categories, onSaved, onCancel }: Props) {
+export function ProductForm({ product: initial, categories, onSaved, onChanged, onCancel }: Props) {
+  const [product, setProduct] = useState<AdminProduct | undefined>(initial);
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
   const [name, setName] = useState(product?.name ?? "");
@@ -55,9 +59,9 @@ export function ProductForm({ product, categories, onSaved, onCancel }: Props) {
     const e: Record<string, string> = {};
     if (!name.trim()) e.name = "Name is required.";
     if (!categoryId) e.category = "Choose a category.";
-    if (price === "" || Number.isNaN(Number(price)) || Number(price) < 0) e.price = "Enter a valid price.";
-    if (mrp !== "" && Number.isNaN(Number(mrp))) e.mrp = "Enter a valid MRP.";
-    else if (mrp !== "" && price !== "" && Number(mrp) < Number(price)) e.mrp = "MRP must not be less than the price.";
+    if (!MONEY.test(price.trim())) e.price = "Enter a valid price (up to 2 decimals).";
+    if (mrp.trim() !== "" && !MONEY.test(mrp.trim())) e.mrp = "Enter a valid MRP (up to 2 decimals).";
+    else if (mrp.trim() !== "" && !e.price && Number(mrp) < Number(price)) e.mrp = "MRP must not be less than the price.";
     return e;
   }
 
@@ -72,8 +76,8 @@ export function ProductForm({ product, categories, onSaved, onCancel }: Props) {
       category_id: Number(categoryId),
       name: name.trim(),
       brand: brand.trim(),
-      price,
-      mrp: mrp === "" ? null : mrp,
+      price: price.trim(),
+      mrp: mrp.trim() === "" ? null : mrp.trim(),
       description,
       specs: Object.fromEntries(specs.filter((s) => s.k.trim()).map((s) => [s.k.trim(), s.v])),
       is_available: available,
@@ -90,12 +94,19 @@ export function ProductForm({ product, categories, onSaved, onCancel }: Props) {
       setSaving(false);
       return;
     }
-    // Photos are uploaded only after the product exists.
-    for (const f of files) {
+    // Remember the saved product so a retry updates it instead of creating another.
+    setProduct(saved);
+    onChanged?.(saved);
+    // Photos are uploaded only after the product exists; drop each file once uploaded.
+    for (const f of [...files]) {
       const fd = new FormData();
       fd.append("file", f);
       try {
         saved = await api.post<AdminProduct>(`/api/admin/products/${saved.id}/images`, fd);
+        setProduct(saved);
+        setImages(saved.images);
+        setFiles((cur) => cur.filter((x) => x !== f));
+        onChanged?.(saved);
       } catch (err) {
         setServerError(
           `Product saved, but photo "${f.name}" failed: ${err instanceof ApiError ? err.message : "upload error"}`,
@@ -113,10 +124,16 @@ export function ProductForm({ product, categories, onSaved, onCancel }: Props) {
     try {
       await api.del(`/api/admin/products/${product.id}/images/${id}`);
       setImages((imgs) => imgs.filter((i) => i.id !== id));
+      const next = { ...product, images: product.images.filter((i) => i.id !== id) };
+      setProduct(next);
+      onChanged?.(next);
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : "Could not remove photo.");
     }
   }
+
+  const previews = useMemo(() => files.map((f) => URL.createObjectURL?.(f) ?? ""), [files]);
+  useEffect(() => () => previews.forEach((u) => URL.revokeObjectURL?.(u)), [previews]);
 
   const err = (k: string) =>
     errors[k] ? (
@@ -202,7 +219,7 @@ export function ProductForm({ product, categories, onSaved, onCancel }: Props) {
           <ul className="mt-2 flex flex-wrap gap-2">
             {files.map((f, i) => (
               <li key={i}>
-                <img src={URL.createObjectURL?.(f) ?? ""} alt={`Preview ${f.name}`} className="h-20 w-20 rounded-lg object-cover" />
+                <img src={previews[i]} alt={`Preview ${f.name}`} className="h-20 w-20 rounded-lg object-cover" />
               </li>
             ))}
           </ul>
