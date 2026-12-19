@@ -30,7 +30,7 @@ async function pickCustomer() {
 function fillItem(qty: string, price: string, gst = "0", desc = "Phone") {
   fireEvent.change(screen.getByLabelText("Description 1"), { target: { value: desc } });
   fireEvent.change(screen.getByLabelText("Quantity 1"), { target: { value: qty } });
-  fireEvent.change(screen.getByLabelText("Unit price 1"), { target: { value: price } });
+  fireEvent.change(screen.getByLabelText("Price (excl. GST) 1"), { target: { value: price } });
   fireEvent.change(screen.getByLabelText("GST % 1"), { target: { value: gst } });
 }
 
@@ -129,6 +129,31 @@ describe("InvoiceForm", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create invoice" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("items > 0 > quantity: bad");
     expect(screen.getByRole("button", { name: "Create invoice" })).not.toBeDisabled();
+  });
+});
+
+describe("InvoiceForm price and totals wording", () => {
+  it("catalog_price_hint_shows_for_picked_product_with_gst", async () => {
+    vi.mocked(api.get).mockImplementation(((url: string) =>
+      Promise.resolve(url.startsWith("/api/admin/products") ? [{ id: 3, name: "Cover", price: "299.00" }] : [])) as never);
+    mount();
+    const pick = await screen.findByLabelText("Pick product 1");
+    fireEvent.change(pick, { target: { value: "3" } });
+    expect(screen.getByLabelText("Price (excl. GST) 1")).toHaveValue("299");
+    expect(screen.queryByText(/may already include GST/)).not.toBeInTheDocument(); // GST 0
+    fireEvent.change(screen.getByLabelText("GST % 1"), { target: { value: "18" } });
+    expect(screen.getByText(/Catalog price may already include GST/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Price (excl. GST) 1"), { target: { value: "250" } });
+    expect(screen.queryByText(/may already include GST/)).not.toBeInTheDocument();
+  });
+
+  it("totals_panel_order_and_discount_label", () => {
+    mount();
+    const panel = screen.getByRole("region", { name: "Totals" });
+    const text = panel.textContent!;
+    expect(text.indexOf("Subtotal")).toBeLessThan(text.indexOf("GST"));
+    expect(text.indexOf("GST")).toBeLessThan(text.indexOf("Discount (after tax)"));
+    expect(text.indexOf("Discount (after tax)")).toBeLessThan(text.indexOf("Total"));
   });
 });
 

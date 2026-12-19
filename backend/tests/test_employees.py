@@ -96,3 +96,9 @@ def test_create_writes_audit_row(client, db, make_user, auth_header):
     rows = db.scalars(select(AuditLog).where(AuditLog.entity == "user")).all()
     assert len(rows) == 1
     assert rows[0].action == "create" and rows[0].entity_id == r.json()["id"] and rows[0].user_id == admin.id
+
+
+def test_admin_cannot_deactivate_self_400(client, make_user, auth_header):
+    a1, _a2 = make_user(Role.admin), make_user(Role.admin)
+    r = client.patch(f"/api/employees/{a1.id}", json={"is_active": False}, headers=auth_header(a1))
+    assert r.status_code == 400 and "own account" in r.json()["detail"]

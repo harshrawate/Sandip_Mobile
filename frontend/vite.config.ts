@@ -9,6 +9,10 @@ export default defineConfig({
     react(),
     VitePWA({
       registerType: "autoUpdate",
+      workbox: {
+        // Never serve the SPA shell for API or upload URLs.
+        navigateFallbackDenylist: [/^\/api\//, /^\/uploads\//],
+      },
       manifest: {
         name: SHOP_NAME,
         short_name: SHOP_NAME,

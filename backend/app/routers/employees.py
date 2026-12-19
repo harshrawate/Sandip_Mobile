@@ -62,6 +62,8 @@ def create_employee(body: EmployeeCreate, db: Session = Depends(get_session), ad
 def update_employee(user_id: int, body: EmployeeUpdate, db: Session = Depends(get_session),
                     admin: User = Depends(_admin)):
     target = _get_staff(db, user_id)
+    if body.is_active is False and target.id == admin.id:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "You cannot deactivate your own account")
     if body.email is not None and _email_taken(db, body.email, exclude_id=target.id):
         raise HTTPException(status.HTTP_409_CONFLICT, "Email already in use")
     if body.is_active is False and target.role == Role.admin and target.is_active:
@@ -77,6 +79,8 @@ def update_employee(user_id: int, body: EmployeeUpdate, db: Session = Depends(ge
     if body.email is not None:
         target.email = body.email
     if body.is_active is not None:
+        if body.is_active is False and target.is_active:
+            target.token_version += 1  # revoke tokens issued before deactivation
         target.is_active = body.is_active
     log_action(db, admin, "update", "user", target.id)
     _commit(db)
@@ -89,6 +93,7 @@ def reset_password(user_id: int, body: PasswordReset, db: Session = Depends(get_
                    admin: User = Depends(_admin)):
     target = _get_staff(db, user_id)
     target.password_hash = hash_password(body.password)
+    target.token_version += 1  # sign the employee out everywhere
     log_action(db, admin, "reset-password", "user", target.id)
     _commit(db)
     db.refresh(target)

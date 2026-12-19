@@ -98,3 +98,38 @@ describe("RequireRole redirect state", () => {
     expect(screen.getByText("from:/admin")).toBeInTheDocument();
   });
 });
+
+describe("AuthProvider restore errors", () => {
+  function Gate() {
+    return (
+      <AuthProvider>
+        <MemoryRouter initialEntries={["/admin"]}>
+          <Routes>
+            <Route path="/admin/login" element={<div>login page</div>} />
+            <Route path="/admin" element={<RequireRole roles={["admin"]}><div>secret</div></RequireRole>} />
+          </Routes>
+        </MemoryRouter>
+      </AuthProvider>
+    );
+  }
+
+  it("network_error_keeps_token_and_offers_retry", async () => {
+    localStorage.setItem("refresh_token", "r1");
+    const f = vi.spyOn(globalThis, "fetch").mockRejectedValueOnce(new TypeError("offline"));
+    render(<Gate />);
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Could not reach the server/);
+    expect(localStorage.getItem("refresh_token")).toBe("r1");
+    expect(screen.queryByText("login page")).toBeNull();
+    f.mockResolvedValueOnce(json(200, { access_token: "a", refresh_token: "r2", user }));
+    act(() => screen.getByRole("button", { name: "Retry" }).click());
+    await waitFor(() => expect(screen.getByText("secret")).toBeInTheDocument());
+  });
+
+  it("401_on_restore_logs_out", async () => {
+    localStorage.setItem("refresh_token", "bad");
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(json(401, { detail: "Invalid refresh token" }));
+    render(<Gate />);
+    expect(await screen.findByText("login page")).toBeInTheDocument();
+    expect(localStorage.getItem("refresh_token")).toBeNull();
+  });
+});

@@ -38,7 +38,7 @@ export function Invoices() {
   const badRange = !!from && !!to && from > to;
 
   useEffect(() => {
-    if (badRange) return;
+    if (badRange) { setLoading(false); return; }
     let cancelled = false;
     setLoading(true);
     const t = setTimeout(() => {

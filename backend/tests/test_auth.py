@@ -118,3 +118,49 @@ def test_login_email_case_insensitive(client, db):
     db.commit()
     r = client.post("/api/auth/login", json={"email": " Alice@X.com ", "password": "secret123"})
     assert r.status_code == 200
+
+
+def test_deactivation_revokes_existing_tokens(client, db, make_user, auth_header):
+    admin, emp = make_user(Role.admin), make_user(Role.employee)
+    old_access = auth_header(emp)
+    old_refresh = client.post("/api/auth/login", json={"email": emp.email, "password": "secret123"}).json()["refresh_token"]
+    assert client.get("/api/auth/me", headers=old_access).status_code == 200
+    client.patch(f"/api/employees/{emp.id}", json={"is_active": False}, headers=auth_header(admin))
+    client.patch(f"/api/employees/{emp.id}", json={"is_active": True}, headers=auth_header(admin))
+    # reactivated, but the old tokens carry a stale version
+    assert client.get("/api/auth/me", headers=old_access).status_code == 401
+    assert client.post("/api/auth/refresh", json={"refresh_token": old_refresh}).status_code == 401
+    fresh = client.post("/api/auth/login", json={"email": emp.email, "password": "secret123"})
+    assert fresh.status_code == 200
+    h = {"Authorization": f"Bearer {fresh.json()['access_token']}"}
+    assert client.get("/api/auth/me", headers=h).status_code == 200
+
+
+def test_password_reset_revokes_existing_tokens(client, make_user, auth_header):
+    admin, emp = make_user(Role.admin), make_user(Role.employee)
+    old = auth_header(emp)
+    login = client.post("/api/auth/login", json={"email": emp.email, "password": "secret123"}).json()
+    r = client.post(f"/api/employees/{emp.id}/reset-password", json={"password": "brandnew99"}, headers=auth_header(admin))
+    assert r.status_code == 200
+    assert client.get("/api/auth/me", headers=old).status_code == 401
+    assert client.post("/api/auth/refresh", json={"refresh_token": login["refresh_token"]}).status_code == 401
+    new = client.post("/api/auth/login", json={"email": emp.email, "password": "brandnew99"}).json()
+    assert client.post("/api/auth/refresh", json={"refresh_token": new["refresh_token"]}).status_code == 200
+
+
+def test_tokens_carry_tv_claim_and_missing_claim_means_zero():
+    import jwt as pyjwt
+    from app.config import settings
+    from app.security import create_token, decode_claims
+    assert decode_claims(create_token(5, "access", 3), "access") == (5, 3)
+    legacy = pyjwt.encode({"sub": "5", "kind": "access"}, settings.jwt_secret, algorithm="HS256")
+    assert decode_claims(legacy, "access") == (5, 0)
+
+
+def test_refresh_rate_limited_30_per_minute(client):
+    codes = [client.post("/api/auth/refresh", json={"refresh_token": "x"}).status_code for _ in range(31)]
+    assert codes[:30] == [401] * 30 and codes[30] == 429
+
+
+def test_login_unknown_email_still_401(client):
+    assert client.post("/api/auth/login", json={"email": "nobody@example.com", "password": "whatever1"}).status_code == 401

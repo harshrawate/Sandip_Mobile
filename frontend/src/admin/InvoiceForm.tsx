@@ -7,7 +7,7 @@ import { computeTotals, fromPaise, toPaise } from "../lib/invoiceMath";
 import type { Customer } from "./CustomerForm";
 
 interface ProductLite { id: number; name: string; price: string }
-interface Row { key: number; description: string; quantity: string; unit_price: string; gst: string; custom: string }
+interface Row { key: number; description: string; quantity: string; unit_price: string; gst: string; custom: string; fromProduct?: boolean }
 
 const GST = ["0", "5", "12", "18", "28"];
 const RATE = /^\d+(\.\d{1,2})?$/;
@@ -216,7 +216,7 @@ export function InvoiceForm() {
               {products.length > 0 && (
                 <select aria-label={`Pick product ${n}`} className={input} value="" onChange={(e) => {
                   const p = products.find((x) => String(x.id) === e.target.value);
-                  if (p) setRow(r.key, { description: p.name, unit_price: p.price.replace(/\.00$/, "") });
+                  if (p) setRow(r.key, { description: p.name, unit_price: p.price.replace(/\.00$/, ""), fromProduct: true });
                 }}>
                   <option value="">Pick a product (optional)</option>
                   {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
@@ -225,7 +225,7 @@ export function InvoiceForm() {
               <input aria-label={`Description ${n}`} placeholder="Description" maxLength={200} className={input} value={r.description} onChange={(e) => setRow(r.key, { description: e.target.value })} />
               <div className="grid grid-cols-3 gap-2">
                 <input aria-label={`Quantity ${n}`} inputMode="numeric" placeholder="Qty" className={input} value={r.quantity} onChange={(e) => setRow(r.key, { quantity: e.target.value })} />
-                <input aria-label={`Unit price ${n}`} inputMode="decimal" placeholder="Price" className={input} value={r.unit_price} onChange={(e) => setRow(r.key, { unit_price: e.target.value })} />
+                <input aria-label={`Price (excl. GST) ${n}`} inputMode="decimal" placeholder="Price (excl. GST)" className={input} value={r.unit_price} onChange={(e) => setRow(r.key, { unit_price: e.target.value, fromProduct: false })} />
                 <select aria-label={`GST % ${n}`} className={input} value={r.gst} onChange={(e) => setRow(r.key, { gst: e.target.value })}>
                   {GST.map((g) => <option key={g} value={g}>{g === "0" ? "No GST" : `${g}%`}</option>)}
                   <option value="custom">Custom</option>
@@ -233,6 +233,9 @@ export function InvoiceForm() {
               </div>
               {r.gst === "custom" && (
                 <input aria-label={`Custom GST % ${n}`} inputMode="decimal" placeholder="GST % (0-100)" className={input} value={r.custom} onChange={(e) => setRow(r.key, { custom: e.target.value })} />
+              )}
+              {r.fromProduct && Number(rateOf(r)) > 0 && (
+                <p className="text-sm text-amber-700">Catalog price may already include GST. Check the price before adding GST on top.</p>
               )}
               {rows.length > 1 && (
                 <button type="button" className="min-h-[44px] self-end rounded-lg border px-4 text-red-700" aria-label={`Remove item ${n}`} onClick={() => setRows((rs) => rs.filter((x) => x.key !== r.key))}>Remove</button>
@@ -257,7 +260,7 @@ export function InvoiceForm() {
       <section aria-label="Totals" className="flex flex-col gap-1 rounded-xl border bg-gray-50 p-3">
         {line("Subtotal", "t-subtotal", t.subtotal)}
         {line("GST", "t-gst", t.tax)}
-        {line("Discount", "t-discount", disc, "-")}
+        {line("Discount (after tax)", "t-discount", disc, "-")}
         <div className="flex justify-between text-lg font-semibold"><span>Total</span><span data-testid="t-total">{money(total)}</span></div>
         {line("Paid", "t-paid", paidP)}
         <div className="flex justify-between font-medium"><span>Balance due</span><span data-testid="t-balance">{money(balance)}</span></div>

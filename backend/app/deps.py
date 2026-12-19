@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.db import get_session
 from app.models.user import Role, User
-from app.security import decode_token
+from app.security import decode_claims
 
 _bearer = HTTPBearer(auto_error=False)
 
@@ -20,11 +20,11 @@ def current_user(
 ) -> User:
     if creds is None:
         raise _unauthorized()
-    user_id = decode_token(creds.credentials, "access")
-    if user_id is None:
+    claims = decode_claims(creds.credentials, "access")
+    if claims is None:
         raise _unauthorized()
-    user = db.get(User, user_id)
-    if user is None or not user.is_active:
+    user = db.get(User, claims[0])
+    if user is None or not user.is_active or user.token_version != claims[1]:
         raise _unauthorized()
     return user
 

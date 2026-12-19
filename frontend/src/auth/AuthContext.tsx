@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
-import { api, getRefreshToken, setAccessToken, setAuthHandlers, setRefreshToken, type Tokens } from "../api/client";
+import { api, ApiError, getRefreshToken, setAccessToken, setAuthHandlers, setRefreshToken, type Tokens } from "../api/client";
 
 export type Role = "admin" | "employee" | "user";
 export interface User {
@@ -14,6 +14,9 @@ export interface AuthValue {
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
+  /** True when restoring the session failed for a non-auth reason (offline, server down). */
+  restoreFailed?: boolean;
+  retry?: () => void;
 }
 
 export const AuthContext = createContext<AuthValue | null>(null);
@@ -33,6 +36,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => setAuthHandlers({});
   }, [logout]);
 
+  const [restoreFailed, setRestoreFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setRestoreFailed(false);
+    setLoading(true);
+    setAttempt((n) => n + 1);
+  }, []);
+
   // Restore session from the stored refresh token on first load.
   useEffect(() => {
     const rt = getRefreshToken();
@@ -44,9 +55,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setRefreshToken(t.refresh_token);
         setUser(t.user as User);
       })
-      .catch(() => logout())
+      .catch((e) => {
+        // Only a rejected token ends the session. Offline or a 5xx keeps the refresh token for a retry.
+        if (e instanceof ApiError && e.status < 500) logout();
+        else setRestoreFailed(true);
+      })
       .finally(() => setLoading(false));
-  }, [logout]);
+  }, [logout, attempt]);
 
   const login = useCallback(async (email: string, password: string) => {
     const t = await api.post<Tokens>("/api/auth/login", { email, password });
@@ -55,7 +70,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setUser(t.user as User);
   }, []);
 
-  const value = useMemo(() => ({ user, loading, login, logout }), [user, loading, login, logout]);
+  const value = useMemo(
+    () => ({ user, loading, login, logout, restoreFailed, retry }),
+    [user, loading, login, logout, restoreFailed, retry],
+  );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

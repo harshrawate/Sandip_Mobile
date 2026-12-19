@@ -33,6 +33,7 @@ beforeEach(() => {
   vi.mocked(api.get).mockResolvedValue(inv as never);
 });
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   Object.defineProperty(navigator, "share", { value: undefined, configurable: true });
 });
@@ -77,6 +78,17 @@ describe("InvoiceDetail", () => {
     expect(href).toContain("https://wa.me/919876543210?text=");
     expect(decodeURIComponent(href)).toContain("INV-0005");
     expect(decodeURIComponent(href)).toContain("1,180.00");
+  });
+});
+
+describe("InvoiceDetail totals", () => {
+  it("shows_gst_before_discount_after_tax", async () => {
+    vi.mocked(api.get).mockResolvedValue({ ...inv, discount: "80.00", total: "1100.00" } as never);
+    mount();
+    await screen.findByText("INV-0005");
+    const text = screen.getByText("Subtotal").closest("dl")!.textContent!;
+    expect(text.indexOf("GST")).toBeLessThan(text.indexOf("Discount (after tax)"));
+    expect(text.indexOf("Discount (after tax)")).toBeLessThan(text.indexOf("Total"));
   });
 });
 

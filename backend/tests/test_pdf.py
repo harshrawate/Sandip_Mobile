@@ -60,9 +60,18 @@ def test_render_returns_pdf_with_number():
     assert "INV-0001" in t and "Phone cover" in t and "Ravi Kumar" in t
 
 
-def test_heading_tax_invoice_only_with_tax():
-    assert "TAX INVOICE" not in _text(render_invoice(_inv(), SHOP))
-    assert "TAX INVOICE" in _text(render_invoice(_inv(tax="54.00"), SHOP))
+def test_heading_tax_invoice_only_when_shop_has_gstin():
+    gst_shop = ShopInfo(name="S", address="A", phone="1", gstin="22AAAAA0000A1Z5")
+    assert "TAX INVOICE" not in _text(render_invoice(_inv(tax="54.00"), SHOP))  # tax but no GSTIN
+    assert "TAX INVOICE" in _text(render_invoice(_inv(), gst_shop))  # GSTIN even without tax lines
+
+
+def test_totals_order_tax_before_discount_after_tax_label():
+    inv = _inv(tax="54.00")
+    inv.discount = Decimal("10.00")
+    t = _text(render_invoice(inv, SHOP))
+    assert t.index("Subtotal") < t.index("Tax \\(GST") < t.index("Discount") < t.rindex("Total")
+    assert "after tax" in t
 
 
 def test_cancelled_watermark():

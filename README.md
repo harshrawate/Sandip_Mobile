@@ -1,7 +1,7 @@
 # Sandip Mobile shop
 
 Mobile-first shop site: public catalog with visit booking, and an admin area (products, bookings,
-customers and dues, stock entries, GST invoices with PDF, employees, audit log).
+customers and dues, stock entries, GST invoices with PDF, employees; an audit trail of changes is recorded in the database).
 
 - `backend/` FastAPI + SQLAlchemy + Alembic, PostgreSQL
 - `frontend/` React + Vite + Tailwind, installable PWA
@@ -68,18 +68,21 @@ Services: `db` (Postgres 16), `backend` (runs `alembic upgrade head`, then uvico
      The backend refuses to start in production with a short or placeholder secret.
    - `POSTGRES_PASSWORD`: a strong password using letters and digits only. It is embedded in the
      database URL, so symbols such as `@ : / #` break it. Compose refuses to start while it is empty.
-   - `SHOP_NAME`, `SHOP_ADDRESS`, `SHOP_PHONE`, `SHOP_GSTIN` (printed on invoices).
+   - `SHOP_NAME`, `SHOP_ADDRESS`, `SHOP_PHONE`, `SHOP_GSTIN` (printed on invoices). `SHOP_ADDRESS` and
+     `SHOP_PHONE` are required: compose and the backend refuse to start in production with empty or
+     example placeholder values. With `SHOP_GSTIN` set the PDF is titled "TAX INVOICE", otherwise "INVOICE".
 2. Set the public shop details (see "Shop details" below), then build and start:
    ```bash
    docker compose up -d --build
    ```
-   The site listens on `WEB_PORT` (default 8080).
+   The site listens on `127.0.0.1:WEB_PORT` (default 8080), loopback only, so it is not reachable from
+   the network until you put an HTTPS reverse proxy on the host in front of it (see "HTTPS").
 3. Create the first admin (use a real email and a strong password):
    ```bash
-   docker compose exec backend python -m scripts.seed_admin --email owner@yourshop.in --name "Owner" --password '<strong password>'
+   docker compose exec backend python -m scripts.seed_admin --email owner@yourshop.in --name "Owner"
    ```
-   Running it again for the same email resets that admin's password. The password lands in your shell
-   history; clear that entry afterwards (or change the password from the app).
+   It prompts for the password (at least 8 characters), so it stays out of shell history. Running it
+   again for the same email resets that admin's password. `--password` still works for scripts.
 4. Log in at `/admin/login`, then add employees from the Employees screen.
 
 **Never run `seed_demo` in production.** It refuses when `APP_ENV=production`, but if the database
@@ -91,8 +94,9 @@ Also delete the demo products from the Products screen.
 ### Shop details
 
 - Frontend (name, phone, WhatsApp, address, opening hours, map link, About text): edit
-  `frontend/src/shopConfig.ts`, and the `<title>` in `frontend/index.html`. Rebuild with
-  `docker compose up -d --build web`.
+  `frontend/src/shopConfig.ts`, and the `<title>` in `frontend/index.html`. These values are compiled
+  into the site: **the frontend must be rebuilt after editing them** (`docker compose up -d --build web`).
+  The phone in `shopConfig.ts` and `SHOP_PHONE` in `.env` should match.
 - Backend (invoice header): `SHOP_NAME`, `SHOP_ADDRESS`, `SHOP_PHONE`, `SHOP_GSTIN` in `.env`
   (GSTIN is optional; printed when set). Restart with `docker compose up -d backend`.
 - Icons: replace the placeholder PNGs in `frontend/public/icons/` with the shop logo
@@ -103,8 +107,29 @@ Also delete the demo products from the Products screen.
 The stack serves plain HTTP. Put it behind HTTPS before real use: login tokens and customer data
 travel over it, and the PWA install and service worker require HTTPS (except on localhost).
 Simplest: run Caddy or an nginx/Traefik reverse proxy on the host with a Let's Encrypt certificate,
-forwarding to `localhost:8080` and passing `X-Forwarded-Proto`. Add the `Strict-Transport-Security`
+forwarding to `localhost:8080` (the stack publishes only on the loopback interface) and passing
+`X-Forwarded-Proto`. Add the `Strict-Transport-Security`
 header (HSTS) there, not in this stack, which serves plain HTTP; or put the site behind Cloudflare.
+
+### Client IP and rate limits
+
+Login and token refresh are rate limited per client IP. nginx trusts `X-Forwarded-For` only from private
+ranges (your host proxy) and overwrites it with the real address before forwarding; the backend trusts
+forwarded headers only from the compose network (`172.28.0.0/16`, pinned in `docker-compose.yml`, and
+`FORWARDED_ALLOW_IPS` in `backend/Dockerfile`; change both together). A forged header from the internet
+therefore cannot dodge the limit. Quick check from outside: send 11 bad logins with a different
+`X-Forwarded-For` each time and confirm the 11th still returns 429:
+
+```bash
+for i in $(seq 1 11); do curl -s -o /dev/null -w "%{http_code} " -H "X-Forwarded-For: 1.2.3.$i" \
+  -H 'Content-Type: application/json' -d '{"email":"a@b.in","password":"x"}' https://YOUR-SITE/api/auth/login; done
+```
+
+### Dependency pins
+
+`backend/requirements.lock` pins every runtime dependency and the Dockerfile installs with
+`pip install -c requirements.lock .`. To refresh it: create a clean venv, `pip install .`, then
+`pip freeze --exclude sandip-mobile-backend > requirements.lock`, run the tests, and commit.
 
 ### Backups
 

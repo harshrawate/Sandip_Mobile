@@ -98,6 +98,6 @@ def make_user(db):
 @pytest.fixture
 def auth_header():
     def _h(user: User) -> dict:
-        return {"Authorization": f"Bearer {create_token(user.id, 'access')}"}
+        return {"Authorization": f"Bearer {create_token(user.id, 'access', user.token_version)}"}
 
     return _h

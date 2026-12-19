@@ -30,5 +30,14 @@ class Settings(BaseSettings):
             raise ValueError("JWT_SECRET must be 32+ bytes and not a placeholder when APP_ENV=production")
         return self
 
+    @model_validator(mode="after")
+    def _require_real_shop_details_in_production(self):
+        if self.app_env == "production":
+            fields = type(self).model_fields
+            for name, label in (("shop_phone", "SHOP_PHONE"), ("shop_address", "SHOP_ADDRESS")):
+                if getattr(self, name).strip() in {"", fields[name].default}:
+                    raise ValueError(f"{label} must be set to the real shop detail when APP_ENV=production")
+        return self
+
 
 settings = Settings()

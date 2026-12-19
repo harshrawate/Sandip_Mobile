@@ -61,7 +61,8 @@ def render_invoice(invoice: Invoice, shop: ShopInfo) -> bytes:
     head_r = ParagraphStyle("hr", parent=head, alignment=2)
 
     cancelled = invoice.status == InvoiceStatus.cancelled
-    heading = "TAX INVOICE" if invoice.tax_total > 0 else "INVOICE"
+    # "TAX INVOICE" is a GST-registered-seller document: only when the shop has a GSTIN.
+    heading = "TAX INVOICE" if shop.gstin else "INVOICE"
     cust = invoice.customer
 
     shop_lines = [_p(shop.name, title), _p(shop.address, normal), _p(f"Phone: {shop.phone}", normal)]
@@ -92,10 +93,10 @@ def render_invoice(invoice: Invoice, shop: ShopInfo) -> bytes:
 
     balance = max(Decimal(0), invoice.total - invoice.amount_paid)
     tot = [["Subtotal", f"Rs. {fmt_inr(invoice.subtotal)}"]]
-    if invoice.discount > 0:
-        tot.append(["Discount", f"- Rs. {fmt_inr(invoice.discount)}"])
     if invoice.tax_total > 0:
         tot.append(["Tax (GST)", f"Rs. {fmt_inr(invoice.tax_total)}"])
+    if invoice.discount > 0:
+        tot.append(["Discount (after tax)", f"- Rs. {fmt_inr(invoice.discount)}"])
     tot += [["Total", f"Rs. {fmt_inr(invoice.total)}"], ["Paid", f"Rs. {fmt_inr(invoice.amount_paid)}"],
             ["Balance due", f"Rs. {fmt_inr(balance)}"]]
     tot_rows = [[_p(a, bold if a in ("Total", "Balance due") else normal), _p(b, right)] for a, b in tot]

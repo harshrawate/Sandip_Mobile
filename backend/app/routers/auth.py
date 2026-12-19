@@ -8,7 +8,7 @@ from app.deps import current_user
 from app.limiter import limiter
 from app.models.user import User
 from app.schemas.user import UserOut
-from app.security import create_token, decode_token, normalize_email, verify_password
+from app.security import DUMMY_HASH, create_token, decode_claims, normalize_email, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -29,8 +29,8 @@ class RefreshIn(BaseModel):
 
 def _tokens(user: User) -> dict:
     return {
-        "access_token": create_token(user.id, "access"),
-        "refresh_token": create_token(user.id, "refresh"),
+        "access_token": create_token(user.id, "access", user.token_version),
+        "refresh_token": create_token(user.id, "refresh", user.token_version),
         "user": UserOut.model_validate(user),
     }
 
@@ -39,16 +39,19 @@ def _tokens(user: User) -> dict:
 @limiter.limit("10/minute")
 def login(request: Request, body: LoginIn, db: Session = Depends(get_session)):
     user = db.scalar(select(User).where(User.email == body.email))
-    if user is None or not user.is_active or not verify_password(body.password, user.password_hash):
+    # Always run one hash verification so an unknown email is not measurably faster.
+    ok = verify_password(body.password, user.password_hash if user else DUMMY_HASH)
+    if user is None or not ok or not user.is_active:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
     return _tokens(user)
 
 
 @router.post("/refresh")
-def refresh(body: RefreshIn, db: Session = Depends(get_session)):
-    user_id = decode_token(body.refresh_token, "refresh")
-    user = db.get(User, user_id) if user_id is not None else None
-    if user is None or not user.is_active:
+@limiter.limit("30/minute")
+def refresh(request: Request, body: RefreshIn, db: Session = Depends(get_session)):
+    claims = decode_claims(body.refresh_token, "refresh")
+    user = db.get(User, claims[0]) if claims is not None else None
+    if user is None or not user.is_active or user.token_version != claims[1]:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid refresh token")
     return _tokens(user)
 

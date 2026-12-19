@@ -252,14 +252,15 @@ def test_pdf_for_cancelled_invoice_and_many_items_ok(client, db, make_user, auth
     assert r.status_code == 200 and r.content.startswith(b"%PDF")
 
 
-def test_gst_invoice_heading_vs_plain(client, db, make_user, auth_header):
+def test_gst_invoice_heading_vs_plain(client, db, make_user, auth_header, monkeypatch):
+    from app.config import settings
     from tests.test_pdf import _text
     c, h = _customer(db), _admin(make_user, auth_header)
+    monkeypatch.setattr(settings, "shop_gstin", "22AAAAA0000A1Z5")
     gst = client.post(URL, json=_body(c.id), headers=h).json()
-    plain = client.post(URL, json=_body(c.id, tax="0"), headers=h).json()
-    assert plain["tax_total"] == "0.00"
     assert "TAX INVOICE" in _text(client.get(f"{URL}/{gst['id']}/pdf", headers=h).content)
-    assert "TAX INVOICE" not in _text(client.get(f"{URL}/{plain['id']}/pdf", headers=h).content)
+    monkeypatch.setattr(settings, "shop_gstin", "")
+    assert "TAX INVOICE" not in _text(client.get(f"{URL}/{gst['id']}/pdf", headers=h).content)
 
 
 def test_list_filters(client, db, make_user, auth_header):

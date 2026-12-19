@@ -4,9 +4,17 @@ import { PageLoader } from "../components/Loader";
 import { useAuth, type Role } from "./AuthContext";
 
 export function RequireRole({ roles, children }: { roles: Role[]; children: ReactNode }) {
-  const { user, loading } = useAuth();
+  const { user, loading, restoreFailed, retry } = useAuth();
   const location = useLocation();
   if (loading) return <PageLoader delay={0} />;
+  if (!user && restoreFailed) {
+    return (
+      <div className="p-6 text-center">
+        <p role="alert">Could not reach the server. Your login is kept.</p>
+        <button className="mt-3 min-h-[44px] rounded-lg bg-gray-900 px-5 text-white" onClick={retry}>Retry</button>
+      </div>
+    );
+  }
   if (!user) return <Navigate to="/admin/login" replace state={{ from: location.pathname }} />;
   if (!roles.includes(user.role)) {
     return (

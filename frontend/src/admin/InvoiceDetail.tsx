@@ -128,8 +128,8 @@ export function InvoiceDetail() {
         </ul>
         <dl className="mt-3 space-y-1 border-t pt-3">
           <div className="flex justify-between"><dt>Subtotal</dt><dd>{m(inv.subtotal)}</dd></div>
-          {Number(inv.discount) > 0 && <div className="flex justify-between"><dt>Discount</dt><dd>-{m(inv.discount)}</dd></div>}
           {Number(inv.tax_total) > 0 && <div className="flex justify-between"><dt>GST</dt><dd>{m(inv.tax_total)}</dd></div>}
+          {Number(inv.discount) > 0 && <div className="flex justify-between"><dt>Discount (after tax)</dt><dd>-{m(inv.discount)}</dd></div>}
           <div className="flex justify-between text-lg font-semibold"><dt>Total</dt><dd>{m(inv.total)}</dd></div>
           <div className="flex justify-between"><dt>Paid</dt><dd>{m(inv.amount_paid)}</dd></div>
           <div className="flex justify-between font-medium"><dt>Balance due</dt><dd>{m(balance)}</dd></div>
