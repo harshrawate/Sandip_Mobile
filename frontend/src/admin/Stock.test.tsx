@@ -14,7 +14,7 @@ function Stock({ role = "admin" }: { role?: "admin" | "employee" }) {
 
 vi.mock("../api/client", async (orig) => ({
   ...(await orig<typeof import("../api/client")>()),
-  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), del: vi.fn() },
+  api: { get: vi.fn(), getWithTotal: vi.fn(), post: vi.fn(), patch: vi.fn(), del: vi.fn() },
 }));
 
 const entry = { id: 3, entry_date: "2026-12-19", item_name: "Charger", product_id: null, quantity: 4, unit_cost: "250.50", supplier: "ACME", note: "" };
@@ -22,7 +22,8 @@ const report = (over = {}) => ({ from: "2026-12-19", to: "2026-12-19", total_ite
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(api.get).mockImplementation((async (url: string) => (url.startsWith("/api/admin/products") ? [] : report())) as never);
+  vi.mocked(api.get).mockResolvedValue([] as never);
+  vi.mocked(api.getWithTotal).mockImplementation((async () => ({ data: report(), total: 1 })) as never);
 });
 
 describe("Stock", () => {
@@ -30,20 +31,20 @@ describe("Stock", () => {
     render(<Stock />);
     expect(await screen.findByTestId("total-value")).toHaveTextContent("₹1,002.00");
     expect(screen.getByRole("tab", { name: "Day" })).toHaveAttribute("aria-selected", "true");
-    expect(api.get).toHaveBeenCalledWith(`/api/admin/stock/report?period=day&date=${todayIST()}`);
+    expect(api.getWithTotal).toHaveBeenCalledWith(`/api/admin/stock/report?period=day&date=${todayIST()}&limit=20&offset=0`);
     fireEvent.click(screen.getByRole("tab", { name: "Week" }));
-    await waitFor(() => expect(api.get).toHaveBeenLastCalledWith(`/api/admin/stock/report?period=week&date=${todayIST()}`));
+    await waitFor(() => expect(api.getWithTotal).toHaveBeenLastCalledWith(`/api/admin/stock/report?period=week&date=${todayIST()}&limit=20&offset=0`));
     expect(screen.getByRole("tab", { name: "Week" })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("tab", { name: "Day" })).toHaveAttribute("aria-selected", "false");
     fireEvent.click(screen.getByRole("tab", { name: "Month" }));
-    await waitFor(() => expect(api.get).toHaveBeenLastCalledWith(`/api/admin/stock/report?period=month&date=${todayIST()}`));
+    await waitFor(() => expect(api.getWithTotal).toHaveBeenLastCalledWith(`/api/admin/stock/report?period=month&date=${todayIST()}&limit=20&offset=0`));
   });
 
   it("add_entry_posts_and_refreshes", async () => {
     vi.mocked(api.post).mockResolvedValue({ ...entry, id: 4 } as never);
     render(<Stock />);
     await screen.findByText("Charger");
-    const reportCalls = () => vi.mocked(api.get).mock.calls.filter((c) => String(c[0]).includes("/report")).length;
+    const reportCalls = () => vi.mocked(api.getWithTotal).mock.calls.length;
     const before = reportCalls();
     fireEvent.click(screen.getByRole("button", { name: "Add stock entry" }));
     expect(screen.getByLabelText("Date received")).toHaveValue(todayIST());

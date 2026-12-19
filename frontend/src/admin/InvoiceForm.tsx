@@ -46,7 +46,7 @@ function CustomerPicker({ value, onChange }: { value: Customer | null; onChange:
     let cancelled = false;
     setLoading(true);
     const t = setTimeout(() => {
-      api.get<Customer[]>(`/api/admin/customers?q=${encodeURIComponent(q.trim())}`)
+      api.get<Customer[]>(`/api/admin/customers?q=${encodeURIComponent(q.trim())}&limit=8`)
         .then((l) => { if (!cancelled) { setResults(l.slice(0, 8)); setLoading(false); } })
         .catch(() => { if (!cancelled) { setResults([]); setLoading(false); } });
     }, 250);
@@ -121,7 +121,7 @@ export function InvoiceForm() {
 
   useEffect(() => {
     let cancelled = false;
-    api.get<ProductLite[]>("/api/admin/products")
+    api.get<ProductLite[]>("/api/admin/products?limit=100")
       .then((l) => { if (!cancelled && Array.isArray(l)) setProducts(l); })
       .catch(() => {});
     return () => { cancelled = true; };

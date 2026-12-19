@@ -26,7 +26,7 @@ export function Home() {
       .then((c) => live && setCats(c))
       .catch(() => live && setError(true));
     api
-      .get<Product[]>("/api/products?featured=true&sort=newest")
+      .get<Product[]>("/api/products?featured=true&sort=newest&limit=100")
       .then((p) => live && setFeatured(p))
       .catch(() => live && setError(true));
     return () => {

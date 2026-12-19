@@ -9,6 +9,7 @@ from slowapi.errors import RateLimitExceeded
 
 from app.config import settings
 from app.limiter import limiter
+from app.pagination import TOTAL_HEADER
 from app.routers import auth, bookings, categories, customers, dashboard, employees, invoices, products, stock
 
 app = FastAPI(title=settings.shop_name)
@@ -35,6 +36,7 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=[TOTAL_HEADER],
 )
 
 

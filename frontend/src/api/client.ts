@@ -87,7 +87,7 @@ function send(method: string, path: string, body?: unknown): Promise<Response> {
   return fetch(path, { method, headers, body: payload });
 }
 
-async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+async function requestRaw(method: string, path: string, body?: unknown): Promise<Response> {
   let res = await send(method, path, body);
   if (res.status === 401 && !path.startsWith("/api/auth/")) {
     if (await refreshOnce()) {
@@ -114,8 +114,22 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     }
     throw new ApiError(res.status, msg);
   }
+  return res;
+}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await requestRaw(method, path, body);
   if (res.status === 204) return undefined as T;
   return (await res.json()) as T;
+}
+
+/** GET a paginated endpoint: the body plus the whole filtered count from the X-Total-Count header. */
+async function getWithTotal<T>(path: string): Promise<{ data: T; total: number }> {
+  const res = await requestRaw("GET", path);
+  const data = (await res.json()) as T;
+  const n = Number(res.headers.get("X-Total-Count"));
+  const total = Number.isFinite(n) && res.headers.has("X-Total-Count") ? n : Array.isArray(data) ? data.length : 0;
+  return { data, total };
 }
 
 /** Fetch a binary response (e.g. a PDF) with the auth header, refreshing the token once on 401. */
@@ -130,6 +144,11 @@ async function getBlob(path: string): Promise<Blob> {
 export const api = {
   getBlob,
   get: <T>(path: string) => request<T>("GET", path),
+  getWithTotal,
+  getPage: async <T>(path: string): Promise<{ items: T[]; total: number }> => {
+    const { data, total } = await getWithTotal<T[]>(path);
+    return { items: data, total };
+  },
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),
   del: <T>(path: string) => request<T>("DELETE", path),

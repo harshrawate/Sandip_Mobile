@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -12,6 +12,7 @@ from app.limiter import limiter
 from app.models.booking import BookingStatus, VisitBooking
 from app.models.catalog import Product
 from app.models.user import Role, User
+from app.pagination import Page, page_params, paginate
 from app.phone import normalize_phone
 
 public_router = APIRouter(prefix="/api/bookings", tags=["bookings"])
@@ -53,6 +54,7 @@ class BookingOut(BookingPublicOut):
     phone: str
     note: str
     handled_by: int | None
+    product_name: str | None = None
 
 
 class BookingPatch(BaseModel):
@@ -76,13 +78,23 @@ def create_booking(request: Request, body: BookingIn, db: Session = Depends(get_
     return booking
 
 
+def _named(db: Session, rows: list[VisitBooking]) -> list[BookingOut]:
+    """Attach the product name so the admin list needs no separate product lookup."""
+    ids = {b.product_id for b in rows if b.product_id is not None}
+    names = dict(db.execute(select(Product.id, Product.name).where(Product.id.in_(ids))).all()) if ids else {}
+    return [BookingOut.model_validate(b).model_copy(update={"product_name": names.get(b.product_id)})
+            for b in rows]
+
+
 @admin_router.get("", response_model=list[BookingOut])
-def list_bookings(status: BookingStatus | None = None, db: Session = Depends(get_session),
+def list_bookings(status: BookingStatus | None = None, response: Response = None,
+                  page: Page = Depends(page_params), db: Session = Depends(get_session),
                   _: User = Depends(_staff)):
     q = select(VisitBooking).order_by(VisitBooking.created_at.desc(), VisitBooking.id.desc())
     if status is not None:
         q = q.where(VisitBooking.status == status)
-    return db.scalars(q).all()
+    rows = paginate(db, q, page, response).all()
+    return _named(db, rows)
 
 
 @admin_router.patch("/{booking_id}", response_model=BookingOut)

@@ -1,8 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api/client";
 import type { Product } from "../api/catalog";
 import { useAuth } from "../auth/AuthContext";
+import { LoadMore } from "../components/LoadMore";
 import { ButtonSpinner, InlineLoader, SkeletonRows } from "../components/Loader";
+import { PAGE_SIZE } from "../lib/usePagedList";
 import { formatINR } from "../lib/format";
 
 export interface StockEntry {
@@ -142,28 +144,56 @@ export function Stock() {
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
   const [fetching, setFetching] = useState(true);
+  const [entryTotal, setEntryTotal] = useState(0);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState(false);
+  const gen = useRef(0);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
   const [products, setProducts] = useState<Product[]>([]);
+  const reportUrl = `/api/admin/stock/report?period=${period}&date=${date}`;
 
   useEffect(() => {
     let cancelled = false;
+    gen.current++; // invalidates any in-flight load-more
     // Keep the previous report visible while refetching; drop any stale error.
     setFetching(true);
     setError("");
-    api.get<Report>(`/api/admin/stock/report?period=${period}&date=${date}`)
-      .then((r) => { if (!cancelled) { setReport(r); setError(""); setFetching(false); } })
+    setMoreError(false);
+    setLoadingMore(false);
+    api.getWithTotal<Report>(`${reportUrl}&limit=${PAGE_SIZE}&offset=0`)
+      .then(({ data, total }) => { if (!cancelled) { setReport(data); setEntryTotal(total); setError(""); setFetching(false); } })
       .catch(() => { if (!cancelled) { setError("Could not load the stock report."); setFetching(false); } });
     return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [period, date, reload]);
+
+  function loadMore() {
+    if (!report || loadingMore) return;
+    const mine = gen.current;
+    setLoadingMore(true);
+    setMoreError(false);
+    api.getWithTotal<Report>(`${reportUrl}&limit=${PAGE_SIZE}&offset=${report.entries.length}`)
+      .then(({ data, total }) => {
+        if (mine !== gen.current) return;
+        setReport((r) => {
+          if (!r) return r;
+          const have = new Set(r.entries.map((e) => e.id));
+          return { ...r, entries: [...r.entries, ...data.entries.filter((e) => !have.has(e.id))] };
+        });
+        setEntryTotal(total);
+        setLoadingMore(false);
+      })
+      .catch(() => { if (mine === gen.current) { setMoreError(true); setLoadingMore(false); } });
+  }
 
   useEffect(() => {
     if (!adding && editing === null) return;
     let cancelled = false;
-    api.get<Product[]>("/api/admin/products")
+    api.get<Product[]>("/api/admin/products?limit=100")
       .then((p) => { if (!cancelled && Array.isArray(p)) setProducts(p); })
       .catch(() => {});
     return () => { cancelled = true; };
@@ -297,6 +327,9 @@ export function Stock() {
               </li>
             ))}
           </ul>
+          {!fetching && !error && (
+            <LoadMore shown={report.entries.length} total={entryTotal} loading={loadingMore} error={moreError} onClick={loadMore} />
+          )}
         </>
       )}
     </div>

@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { api } from "../api/client";
+import { LoadMore } from "../components/LoadMore";
 import { InlineLoader, SkeletonRows } from "../components/Loader";
 import { formatINR } from "../lib/format";
 import { fromPaise, toPaise } from "../lib/invoiceMath";
+import { usePagedList } from "../lib/usePagedList";
 import { showDate, type InvoiceSummary } from "./invoiceTypes";
 
 type Filter = "" | "active" | "cancelled";
@@ -27,9 +28,6 @@ export function StatusBadge({ status }: { status: "active" | "cancelled" }) {
 }
 
 export function Invoices() {
-  const [list, setList] = useState<InvoiceSummary[] | null>(null);
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState<Filter>("");
   const [q, setQ] = useState("");
   const [from, setFrom] = useState("");
@@ -37,23 +35,15 @@ export function Invoices() {
 
   const badRange = !!from && !!to && from > to;
 
-  useEffect(() => {
-    if (badRange) { setLoading(false); return; }
-    let cancelled = false;
-    setLoading(true);
-    const t = setTimeout(() => {
-      const p = new URLSearchParams();
-      if (status) p.set("status", status);
-      if (q.trim()) p.set("q", q.trim());
-      if (from) p.set("date_from", from);
-      if (to) p.set("date_to", to);
-      const qs = p.toString();
-      api.get<InvoiceSummary[]>(`/api/admin/invoices${qs ? `?${qs}` : ""}`)
-        .then((l) => { if (!cancelled) { setList(l); setError(""); setLoading(false); } })
-        .catch(() => { if (!cancelled) { setList(null); setError("Could not load invoices."); setLoading(false); } });
-    }, q ? 250 : 0);
-    return () => { cancelled = true; clearTimeout(t); };
-  }, [status, q, from, to, badRange]);
+  const p = new URLSearchParams();
+  if (status) p.set("status", status);
+  if (q.trim()) p.set("q", q.trim());
+  if (from) p.set("date_from", from);
+  if (to) p.set("date_to", to);
+  const qs = p.toString();
+  const { items: list, total, loading, loadingMore, error: loadFailed, moreError, loadMore } =
+    usePagedList<InvoiceSummary>(`/api/admin/invoices${qs ? `?${qs}` : ""}`, { debounceMs: q ? 250 : 0, disabled: badRange });
+  const error = loadFailed ? "Could not load invoices." : "";
 
   return (
     <div className="p-4">
@@ -100,6 +90,9 @@ export function Invoices() {
           </li>
         ))}
       </ul>
+      {list !== null && !error && !loading && !badRange && (
+        <LoadMore shown={list.length} total={total} loading={loadingMore} error={moreError} onClick={loadMore} />
+      )}
     </div>
   );
 }

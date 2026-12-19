@@ -2,7 +2,7 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import or_, select
 from sqlalchemy.exc import IntegrityError
@@ -13,6 +13,7 @@ from app.db import get_session
 from app.deps import require_role
 from app.models.customer import Customer
 from app.models.user import Role, User
+from app.pagination import Page, page_params, paginate
 from app.phone import normalize_phone
 
 router = APIRouter(prefix="/api/admin/customers", tags=["admin-customers"])
@@ -96,6 +97,7 @@ def add_dues(db: Session, customer_id: int, amount: Decimal) -> Customer:
 
 @router.get("", response_model=list[CustomerOut])
 def list_customers(q: str | None = None, sort: Literal["dues_desc", "name"] = "name",
+                   response: Response = None, page: Page = Depends(page_params),
                    db: Session = Depends(get_session), _: User = Depends(_staff)):
     stmt = select(Customer)
     if q:
@@ -104,7 +106,7 @@ def list_customers(q: str | None = None, sort: Literal["dues_desc", "name"] = "n
                               Customer.phone.ilike(like, escape="\\")))
     order = ((Customer.dues.desc(), Customer.name.asc(), Customer.id.asc()) if sort == "dues_desc"
              else (Customer.name.asc(), Customer.id.asc()))
-    return db.scalars(stmt.order_by(*order)).all()
+    return paginate(db, stmt.order_by(*order), page, response).all()
 
 
 @router.post("", response_model=CustomerOut, status_code=status.HTTP_201_CREATED)

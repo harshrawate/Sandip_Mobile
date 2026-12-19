@@ -5,7 +5,7 @@ import { Bookings } from "./Bookings";
 
 vi.mock("../api/client", async (orig) => ({
   ...(await orig<typeof import("../api/client")>()),
-  api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), del: vi.fn() },
+  api: { get: vi.fn(), getPage: vi.fn(), post: vi.fn(), patch: vi.fn(), del: vi.fn() },
 }));
 
 const booking = {
@@ -15,8 +15,7 @@ const booking = {
 
 beforeEach(() => {
   vi.resetAllMocks();
-  vi.mocked(api.get).mockImplementation(async (p: string) =>
-    (p.startsWith("/api/admin/products") ? [{ id: 9, name: "Galaxy" }] : [booking]) as never);
+  vi.mocked(api.getPage).mockResolvedValue({ items: [{ ...booking, product_name: "Galaxy" }], total: 1 } as never);
 });
 
 describe("Bookings", () => {
@@ -43,6 +42,6 @@ describe("Bookings", () => {
     render(<Bookings />);
     await screen.findByText("Ravi");
     fireEvent.click(screen.getByRole("button", { name: "Visited" }));
-    await waitFor(() => expect(api.get).toHaveBeenCalledWith("/api/admin/bookings?status=visited"));
+    await waitFor(() => expect(api.getPage).toHaveBeenCalledWith("/api/admin/bookings?status=visited&limit=20&offset=0"));
   });
 });

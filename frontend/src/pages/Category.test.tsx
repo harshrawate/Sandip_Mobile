@@ -8,10 +8,11 @@ import { Category } from "./Category";
 
 vi.mock("../api/client", async (orig) => {
   const actual = await orig<typeof import("../api/client")>();
-  return { ...actual, api: { get: vi.fn(), post: vi.fn() } };
+  return { ...actual, api: { get: vi.fn(), getPage: vi.fn(), post: vi.fn() } };
 });
 
 const get = api.get as unknown as ReturnType<typeof vi.fn>;
+const getPage = api.getPage as unknown as ReturnType<typeof vi.fn>;
 
 const mk = (id: number, name: string, brand: string, price: string): Product => ({
   id, category_id: 1, name, slug: `p${id}`, brand, price, mrp: null, description: "",
@@ -20,11 +21,12 @@ const mk = (id: number, name: string, brand: string, price: string): Product => 
 
 beforeEach(() => {
   get.mockReset();
-  get.mockImplementation(async (path: string) => {
-    if (path.startsWith("/api/categories"))
-      return [{ id: 1, name: "Mobiles", slug: "mobiles", sort_order: 1 }];
-    return [mk(1, "Phone A", "Acme", "10000.00"), mk(2, "Phone B", "Zed", "20000.00")];
-  });
+  getPage.mockReset();
+  get.mockImplementation(async () => [{ id: 1, name: "Mobiles", slug: "mobiles", sort_order: 1 }]);
+  getPage.mockImplementation(async () => ({
+    items: [mk(1, "Phone A", "Acme", "10000.00"), mk(2, "Phone B", "Zed", "20000.00")],
+    total: 2,
+  }));
 });
 
 describe("Category", () => {
@@ -47,7 +49,7 @@ describe("Category", () => {
     await user.click(screen.getByRole("button", { name: /apply/i }));
 
     await waitFor(() => {
-      const calls = get.mock.calls.map((c) => c[0] as string);
+      const calls = getPage.mock.calls.map((c) => c[0] as string);
       expect(
         calls.some((p) => p.includes("category=mobiles") && p.includes("sort=price_asc") && p.includes("min_price=5000")),
       ).toBe(true);

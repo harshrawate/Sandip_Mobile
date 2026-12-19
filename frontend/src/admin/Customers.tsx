@@ -1,8 +1,10 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useState, type FormEvent } from "react";
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { LoadMore } from "../components/LoadMore";
 import { ButtonSpinner, InlineLoader, SkeletonRows } from "../components/Loader";
 import { formatINR } from "../lib/format";
+import { usePagedList } from "../lib/usePagedList";
 import { CustomerForm, type Customer, type CustomerValues } from "./CustomerForm";
 
 const MONEY = /^\d+(\.\d{1,2})?$/;
@@ -129,35 +131,26 @@ function CustomerCard({ c, isAdmin, onChange, onRemove, onError }: {
 export function Customers() {
   const { user } = useAuth();
   const isAdmin = user?.role === "admin";
-  const [list, setList] = useState<Customer[] | null>(null);
-  const [error, setError] = useState("");
+  const [actionError, setError] = useState("");
   const [q, setQ] = useState("");
   const [highestFirst, setHighestFirst] = useState(false);
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
-  const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    const t = setTimeout(() => {
-      const params = new URLSearchParams();
-      if (q.trim()) params.set("q", q.trim());
-      params.set("sort", highestFirst ? "dues_desc" : "name");
-      api.get<Customer[]>(`/api/admin/customers?${params}`)
-        .then((l) => { if (!cancelled) { setList(l); setError(""); setLoading(false); } })
-        .catch(() => { if (!cancelled) { setError("Could not load customers."); setLoading(false); } });
-    }, q ? 250 : 0);
-    return () => { cancelled = true; clearTimeout(t); };
-  }, [q, highestFirst]);
+  const params = new URLSearchParams();
+  if (q.trim()) params.set("q", q.trim());
+  params.set("sort", highestFirst ? "dues_desc" : "name");
+  const { items: list, total, loading, loadingMore, error: loadFailed, moreError, loadMore, update } =
+    usePagedList<Customer>(`/api/admin/customers?${params}`, { debounceMs: q ? 250 : 0 });
+  const error = actionError || (loadFailed ? "Could not load customers." : "");
 
   async function create(v: Partial<CustomerValues>) {
     setSaving(true);
     setFormError("");
     try {
       const c = await api.post<Customer>("/api/admin/customers", v);
-      setList((l) => [c, ...(l ?? [])]);
+      update((l) => [c, ...l], 1);
       setAdding(false);
     } catch (e) {
       setFormError(msg(e, "Could not create the customer."));
@@ -191,11 +184,14 @@ export function Customers() {
             c={c}
             isAdmin={isAdmin}
             onError={setError}
-            onChange={(n) => setList((l) => (l ?? []).map((x) => (x.id === n.id ? n : x)))}
-            onRemove={(id) => setList((l) => (l ?? []).filter((x) => x.id !== id))}
+            onChange={(n) => update((l) => l.map((x) => (x.id === n.id ? n : x)))}
+            onRemove={(id) => update((l) => l.filter((x) => x.id !== id), -1)}
           />
         ))}
       </ul>
+      {list !== null && !loadFailed && !loading && (
+        <LoadMore shown={list.length} total={total} loading={loadingMore} error={moreError} onClick={loadMore} />
+      )}
     </div>
   );
 }

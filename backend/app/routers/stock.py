@@ -3,7 +3,7 @@ from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from pydantic import BaseModel, Field, StringConstraints
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
@@ -14,6 +14,7 @@ from app.deps import require_role
 from app.models.catalog import Product
 from app.models.stock import StockEntry
 from app.models.user import Role, User
+from app.pagination import Page, page_params, paginate
 from app.routers import dashboard
 
 router = APIRouter(prefix="/api/admin/stock", tags=["admin-stock"])
@@ -116,6 +117,7 @@ _ORDER = (StockEntry.entry_date.desc(), StockEntry.id.desc())
 
 @router.get("", response_model=list[StockOut])
 def list_entries(date_from: date | None = None, date_to: date | None = None, q: str | None = None,
+                 response: Response = None, page: Page = Depends(page_params),
                  db: Session = Depends(get_session), _: User = Depends(_staff)):
     stmt = select(StockEntry)
     if date_from:
@@ -126,18 +128,22 @@ def list_entries(date_from: date | None = None, date_to: date | None = None, q: 
         like = f"%{_esc(q.strip())}%"
         stmt = stmt.where(or_(StockEntry.item_name.ilike(like, escape="\\"),
                               StockEntry.supplier.ilike(like, escape="\\")))
-    return db.scalars(stmt.order_by(*_ORDER)).all()
+    return paginate(db, stmt.order_by(*_ORDER), page, response).all()
 
 
 # Declared before "/{entry_id}" routes so "report" is never read as an id.
 @router.get("/report", response_model=ReportOut, response_model_by_alias=True)
 def report(period: Literal["day", "week", "month"], date: date | None = None,
+           response: Response = None, page: Page = Depends(page_params),
            db: Session = Depends(get_session), _: User = Depends(_staff)):
     day = date or dashboard.now_ist().date()
     start, end = period_bounds(period, day)
-    entries = db.scalars(
+    # Totals below cover the whole period; only the entries list is paged (X-Total-Count = all entries).
+    entries = paginate(
+        db,
         select(StockEntry).where(StockEntry.entry_date >= start, StockEntry.entry_date <= end)
-        .order_by(*_ORDER)
+        .order_by(*_ORDER),
+        page, response,
     ).all()
     total_items = db.scalar(
         select(func.coalesce(func.sum(StockEntry.quantity), 0))

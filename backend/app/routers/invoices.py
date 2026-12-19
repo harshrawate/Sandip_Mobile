@@ -15,6 +15,7 @@ from app.invoice_math import ItemIn, compute
 from app.models.customer import Customer
 from app.models.invoice import Invoice, InvoiceItem, InvoiceStatus, invoice_number_seq
 from app.models.user import Role, User
+from app.pagination import Page, page_params, paginate
 from app.pdf import ShopInfo, render_invoice
 from app.routers import dashboard
 from app.routers.customers import _get as _get_customer, add_dues
@@ -105,6 +106,7 @@ def _get(db: Session, invoice_id: int, lock: bool = False) -> Invoice:
 @router.get("", response_model=list[InvoiceSummary])
 def list_invoices(customer_id: int | None = None, status_: InvoiceStatus | None = Query(None, alias="status"),
                   date_from: Date | None = None, date_to: Date | None = None, q: str | None = None,
+                  response: Response = None, page: Page = Depends(page_params),
                   db: Session = Depends(get_session), _: User = Depends(_staff)):
     stmt = select(Invoice).join(Customer, Invoice.customer_id == Customer.id)
     if customer_id is not None:
@@ -118,7 +120,7 @@ def list_invoices(customer_id: int | None = None, status_: InvoiceStatus | None 
     if q and q.strip():
         like = f"%{_esc(q.strip())}%"
         stmt = stmt.where(or_(Invoice.number.ilike(like, escape="\\"), Customer.name.ilike(like, escape="\\")))
-    rows = db.scalars(stmt.order_by(Invoice.date.desc(), Invoice.id.desc())).unique().all()
+    rows = paginate(db, stmt.order_by(Invoice.date.desc(), Invoice.id.desc()), page, response).unique().all()
     return [_summary(i) for i in rows]
 
 
