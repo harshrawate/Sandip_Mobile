@@ -33,7 +33,7 @@ export function ProductCard({ product }: { product: Product }) {
           {pct > 0 && product.mrp && (
             <>
               <span className="text-xs text-gray-400 line-through">{formatINR(product.mrp)}</span>
-              <span className="text-xs font-medium text-brand-700">{pct}% off</span>
+              <span className="text-xs font-medium text-brand-600">{pct}% off</span>
             </>
           )}
         </div>

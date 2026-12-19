@@ -37,9 +37,9 @@ export function Navbar() {
   }, [open]);
 
   return (
-    <header className="sticky top-0 z-30 border-b border-gray-200 bg-white shadow-sm">
+    <header className="sticky top-0 z-30 border-b border-gray-200 bg-white">
       <div className="mx-auto flex max-w-[1200px] items-center justify-between px-4">
-        <Link to="/" className="tap text-lg font-bold text-gray-900">
+        <Link to="/" className="tap text-lg font-bold text-brand-700">
           {shop.name}
         </Link>
         <button
@@ -69,7 +69,7 @@ export function Navbar() {
                   aria-current={isActive(l.to) ? "page" : undefined}
                   className={`tap w-full justify-start rounded-lg px-3 font-medium md:w-auto ${
                     isActive(l.to)
-                      ? "bg-brand-50 text-brand-700 md:bg-transparent md:shadow-[inset_0_-2px_0_0_#15803d]"
+                      ? "bg-brand-50 text-brand-700 md:rounded-none md:border-b-2 md:border-brand-600 md:bg-transparent"
                       : "text-gray-700 hover:text-brand-700"
                   }`}
                 >

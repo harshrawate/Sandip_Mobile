@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { useEffect, useState, type FormEvent } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { api } from "../api/client";
 import type { Category, Product } from "../api/catalog";
 import { ProductCard, ProductGridSkeleton } from "../components/ProductCard";
@@ -13,6 +13,8 @@ const CAT_ICONS: Record<string, string> = {
 const catIcon = (slug: string) => CAT_ICONS[slug] ?? "🛍️";
 
 export function Home() {
+  const nav = useNavigate();
+  const [q, setQ] = useState("");
   const [cats, setCats] = useState<Category[] | null>(null);
   const [featured, setFeatured] = useState<Product[] | null>(null);
   const [error, setError] = useState(false);
@@ -32,10 +34,33 @@ export function Home() {
     };
   }, []);
 
+  function search(e: FormEvent) {
+    e.preventDefault();
+    if (q.trim()) nav(`/search?q=${encodeURIComponent(q.trim())}`);
+  }
+
   return (
     <>
       <Hero />
-      <div className="mx-auto max-w-[1200px] space-y-8 px-4 py-8 md:space-y-12 md:py-12">
+      <div className="mx-auto max-w-[1200px] space-y-6 px-4 py-4 md:space-y-10 md:py-8">
+        <form
+          onSubmit={search}
+          role="search"
+          className="flex gap-2 md:max-w-xl"
+        >
+          <input
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            type="search"
+            aria-label="Search products"
+            placeholder="Search products"
+            className="min-h-tap min-w-0 flex-1 rounded-xl border border-gray-300 px-3"
+          />
+          <button type="submit" className="btn-primary">
+            Search
+          </button>
+        </form>
+
         {error && (
           <p role="alert" className="card text-center text-red-700">
             Could not load the catalog. Please check your connection and try
@@ -44,7 +69,7 @@ export function Home() {
         )}
 
         <section aria-label="Categories">
-          <h2 className="mb-3 text-lg font-bold text-gray-900 md:mb-5 md:text-2xl">
+          <h2 className="mb-2 text-lg font-bold md:mb-4 md:text-2xl">
             Shop by category
           </h2>
           {cats === null && !error ? (
@@ -67,7 +92,7 @@ export function Home() {
                 <Link
                   key={c.id}
                   to={`/c/${c.slug}`}
-                  className="flex min-h-[96px] flex-col items-center justify-center gap-1 rounded-xl border border-gray-200 bg-white p-2 text-center text-sm font-semibold text-gray-800 shadow-sm hover:border-brand-600 md:min-h-[144px] md:gap-2 md:text-base"
+                  className="flex min-h-[96px] flex-col items-center justify-center gap-1 rounded-xl md:min-h-[144px] md:gap-2 bg-brand-50 p-2 text-center text-sm font-semibold text-brand-800 ring-1 ring-brand-200 md:text-base"
                 >
                   <span aria-hidden="true" className="text-3xl md:text-5xl">
                     {catIcon(c.slug)}
@@ -80,7 +105,7 @@ export function Home() {
         </section>
 
         <section aria-label="Featured products">
-          <h2 className="mb-3 text-lg font-bold text-gray-900 md:mb-5 md:text-2xl">
+          <h2 className="mb-2 text-lg font-bold md:mb-4 md:text-2xl">
             Featured
           </h2>
           {featured === null && !error ? (

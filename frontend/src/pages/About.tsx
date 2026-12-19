@@ -37,10 +37,10 @@ function OwnerCard({ owner, phone, whatsapp }: { owner: Owner; phone: string; wh
       </div>
       <div className="mt-5 min-w-0 space-y-3 md:mt-0">
         <h2 className="break-words text-2xl font-bold md:text-3xl">{owner.name}</h2>
-        <span className="inline-block rounded-full bg-brand-700 px-3 py-1 text-sm font-semibold text-white">{owner.role}</span>
+        <span className="inline-block rounded-full bg-brand-600 px-3 py-1 text-sm font-semibold text-white">{owner.role}</span>
         {owner.message && <p className="whitespace-pre-line break-words text-base md:text-lg">{owner.message}</p>}
         <div className="flex flex-col gap-3 pt-2 sm:flex-row">
-          <a href={`tel:${phone}`} aria-label={`Call ${owner.name}`} className={`${btn} bg-brand-700 text-white hover:bg-brand-800`}>
+          <a href={`tel:${phone}`} aria-label={`Call ${owner.name}`} className={`${btn} bg-brand-600 text-white hover:bg-brand-700`}>
             Call
           </a>
           <a
