@@ -48,7 +48,18 @@ describe("Home", () => {
     expect(tile.textContent).not.toMatch(/📱/u);
     expect(await screen.findByRole("link", { name: /Home Appliances/ })).toHaveAttribute("href", "/c/home-appliances");
     expect(screen.queryByText(/see them in person/i)).toBeNull();
-    expect(screen.queryByRole("link", { name: "Browse shop" })).toBeNull();
+  });
+
+  it("renders_intro_with_buttons_above_categories", async () => {
+    setup();
+    const intro = screen.getByRole("region", { name: "Welcome" });
+    expect(within(intro).getByRole("heading", { level: 1 })).toHaveTextContent(/under one roof/i);
+    expect(within(intro).getByText("Genuine products")).toBeInTheDocument();
+    expect(within(intro).getByRole("link", { name: "Browse shop" })).toHaveAttribute("href", "/shop");
+    expect(within(intro).getByRole("link", { name: "Book shop visit" })).toHaveAttribute("href", "/contact");
+    const cat = screen.getByRole("region", { name: "Categories" });
+    expect(intro.compareDocumentPosition(cat) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await screen.findByRole("link", { name: /Mobiles/ });
   });
 
   it("hides_every_empty_product_row", async () => {

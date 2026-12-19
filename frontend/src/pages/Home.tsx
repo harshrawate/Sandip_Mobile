@@ -106,6 +106,43 @@ function ProductRow({ title, label, to, items }: { title: string; label: string;
   );
 }
 
+function Intro() {
+  const shop = useShopProfile();
+  const points = ["Try before you buy", "Genuine products", "Friendly in-store help"];
+  return (
+    <section aria-label="Welcome" className="max-w-4xl md:pt-4">
+      <p className="text-sm font-semibold text-brand-700">Your local mobile &amp; appliance shop</p>
+      <h1 className="mt-1 text-xl font-bold leading-tight text-gray-900 sm:text-2xl md:text-3xl [text-wrap:balance]">
+        Mobiles, accessories &amp; home appliances, all under one roof
+      </h1>
+      <p className="mt-2 line-clamp-2 text-gray-600 md:text-lg">
+        {shop.tagline || `Visit ${shop.name} to see, try and pick the right product with friendly help.`}
+      </p>
+      <ul className="mt-3 hidden flex-wrap gap-x-5 gap-y-1 text-sm text-gray-700 sm:flex">
+        {points.map((t) => (
+          <li key={t} className="flex items-center gap-1.5">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="text-brand-700">
+              <path d="M5 12.5l4.5 4.5L19 7.5" />
+            </svg>
+            {t}
+          </li>
+        ))}
+      </ul>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Link to="/shop" className="btn-primary">
+          Browse shop
+        </Link>
+        <Link
+          to="/contact"
+          className="tap rounded-xl border border-gray-300 bg-white px-5 font-medium text-gray-800 hover:border-brand-700 hover:text-brand-700"
+        >
+          Book shop visit
+        </Link>
+      </div>
+    </section>
+  );
+}
+
 function VisitStrip() {
   const shop = useShopProfile();
   const btn =
@@ -136,7 +173,6 @@ function VisitStrip() {
 }
 
 export function Home() {
-  const shop = useShopProfile();
   const [cats, setCats] = useState<Category[] | null>(null);
   const [featured, setFeatured] = useState<Product[] | null>(null);
   const [newest, setNewest] = useState<Product[] | null>(null);
@@ -194,12 +230,13 @@ export function Home() {
 
   return (
     <div className="space-y-8 md:space-y-10">
-      <h1 className="sr-only">{shop.name}</h1>
       {error && (
         <p role="alert" className="card text-center text-red-700">
           Could not load the catalog. Please check your connection and try again.
         </p>
       )}
+
+      <Intro />
 
       <section aria-label="Categories">
         <Heading>Shop by category</Heading>
