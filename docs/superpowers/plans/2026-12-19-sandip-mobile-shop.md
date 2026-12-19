@@ -182,6 +182,22 @@
 - [ ] **Step 4:** Run `npm test` and `npm run build`. Expected: PASS.
 - [ ] **Step 5:** Commit `feat: public navbar, shop, about and contact pages`.
 
+### Task 8c: Demo data script (added after owner request)
+
+**Files:**
+- Create: `backend/scripts/seed_demo.py`
+- Test: `backend/tests/test_seed_demo.py`
+
+**Interfaces:**
+- Consumes: `Category`, `Product`, `ProductImage` models, `images.save_image`-style WebP writing, `settings.upload_dir`, `hash_password`, `User`.
+- Produces: CLI `python scripts/seed_demo.py` (idempotent): creates a demo admin `admin@demo.local` / `admin12345` and an employee `staff@demo.local` / `staff12345` if missing, and about 12 products (5 Mobiles, 4 Accessories, 3 Home Appliances: refrigerator, washing machine, and one more) with realistic names, brands, INR price and MRP, specs, 2 featured, 1 not available, each with one generated placeholder WebP image (Pillow, brand-green background with the product name). Never runs automatically and refuses to run when `APP_ENV=production`.
+
+- [ ] **Step 1:** Write tests: `test_seed_creates_products_across_all_three_categories`, `test_seed_is_idempotent_second_run_adds_nothing`, `test_seed_refuses_in_production`, `test_seeded_products_visible_on_public_list_and_have_images`.
+- [ ] **Step 2:** Run the test file. Expected: FAIL.
+- [ ] **Step 3:** Implement `run(db: Session, upload_dir: Path) -> dict[str, int]` returning counts, plus the CLI wrapper. Add `app_env` to settings (default `development`).
+- [ ] **Step 4:** Run the tests and run the script once against the dev DB. Expected: PASS; `GET /api/products` returns the items.
+- [ ] **Step 5:** Commit `feat: demo data seed script`.
+
 ### Task 9: Admin screens for products, bookings, employees
 
 **Files:**
