@@ -9,7 +9,7 @@ from slowapi.errors import RateLimitExceeded
 
 from app.config import settings
 from app.limiter import limiter
-from app.routers import auth, bookings, categories, dashboard, employees, products
+from app.routers import auth, bookings, categories, customers, dashboard, employees, products
 
 app = FastAPI(title=settings.shop_name)
 app.state.limiter = limiter
@@ -22,6 +22,7 @@ app.include_router(products.admin_router)
 app.include_router(bookings.public_router)
 app.include_router(bookings.admin_router)
 app.include_router(dashboard.router)
+app.include_router(customers.router)
 
 Path(settings.upload_dir).mkdir(parents=True, exist_ok=True)
 app.mount("/uploads", StaticFiles(directory=settings.upload_dir), name="uploads")

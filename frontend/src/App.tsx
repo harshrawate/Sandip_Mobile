@@ -2,6 +2,7 @@ import { Route, Routes } from "react-router-dom";
 import { AdminLayout } from "./admin/AdminLayout";
 import { ComingSoon } from "./admin/ComingSoon";
 import { Bookings } from "./admin/Bookings";
+import { Customers } from "./admin/Customers";
 import { Dashboard } from "./admin/Dashboard";
 import { Employees } from "./admin/Employees";
 import { Login } from "./admin/Login";
@@ -39,7 +40,7 @@ export default function App() {
         <Route index element={<Dashboard />} />
         <Route path="products" element={<Products />} />
         <Route path="bookings" element={<Bookings />} />
-        <Route path="customers" element={<ComingSoon title="Customers" />} />
+        <Route path="customers" element={<Customers />} />
         <Route path="stock" element={<ComingSoon title="Stock" />} />
         <Route path="invoices" element={<ComingSoon title="Invoices" />} />
         <Route

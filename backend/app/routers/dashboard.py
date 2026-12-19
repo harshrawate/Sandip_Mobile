@@ -10,6 +10,7 @@ from app.db import get_session
 from app.deps import require_role
 from app.models.booking import BookingStatus, VisitBooking
 from app.models.catalog import Product
+from app.models.customer import Customer
 from app.models.user import Role, User
 
 router = APIRouter(prefix="/api/admin/dashboard", tags=["admin-dashboard"])
@@ -52,9 +53,9 @@ def _money(value: Decimal) -> str:
     return f"{value:.2f}"
 
 
-# Later tasks (stock, billing, ledger) replace these placeholders.
+# Later tasks (stock, billing) replace the placeholders below.
 def total_dues(db: Session) -> str:
-    return _money(Decimal(0))
+    return _money(db.scalar(select(func.coalesce(func.sum(Customer.dues), 0))) or Decimal(0))
 
 
 def stock_in_this_month(db: Session, month_start: datetime) -> str:
