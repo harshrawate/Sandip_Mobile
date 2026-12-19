@@ -165,6 +165,56 @@
 - [ ] **Step 4:** Run. Expected: PASS.
 - [ ] **Step 5:** Commit `feat: admin shell and dashboard`.
 
+### Task 8b: Public navbar and static pages (added after owner request)
+
+**Files:**
+- Create: `frontend/src/components/Navbar.tsx`, `src/pages/Shop.tsx`, `src/pages/About.tsx`, `src/pages/Contact.tsx`
+- Modify: `src/layouts/PublicLayout.tsx`, `src/App.tsx`, `src/shopConfig.ts`
+- Test: `src/components/Navbar.test.tsx`, `src/pages/Contact.test.tsx`
+
+**Interfaces:**
+- Consumes: `shopConfig` (name, phone, WhatsApp, address, hours, map link), existing Category listing component from Task 7.
+- Produces: routes `/shop`, `/about`, `/contact`. Navbar links in order: Home `/`, Shop `/shop`, About Us `/about`, Contact Us `/contact`.
+
+- [ ] **Step 1:** Write tests: `Navbar::renders_four_links_in_order`, `Navbar::marks_current_route_active`, `Navbar::mobile_menu_toggles_and_closes_on_navigate`, `Contact::shows_address_hours_and_tel_and_whatsapp_links_from_config`.
+- [ ] **Step 2:** Run `npm test`. Expected: FAIL.
+- [ ] **Step 3:** Implement. Navbar is sticky on top, shop name on the left, links on the right from `md` up and a 44px menu button below `md`. `/shop` reuses the Task 7 product grid and filters with no category preselected. The admin area does not show this navbar.
+- [ ] **Step 4:** Run `npm test` and `npm run build`. Expected: PASS.
+- [ ] **Step 5:** Commit `feat: public navbar, shop, about and contact pages`.
+
+### Task 8c: Demo data script (added after owner request)
+
+**Files:**
+- Create: `backend/scripts/seed_demo.py`
+- Test: `backend/tests/test_seed_demo.py`
+
+**Interfaces:**
+- Consumes: `Category`, `Product`, `ProductImage` models, `images.save_image`-style WebP writing, `settings.upload_dir`, `hash_password`, `User`.
+- Produces: CLI `python scripts/seed_demo.py` (idempotent): creates a demo admin `admin@demo.local` / `admin12345` and an employee `staff@demo.local` / `staff12345` if missing, and about 12 products (5 Mobiles, 4 Accessories, 3 Home Appliances: refrigerator, washing machine, and one more) with realistic names, brands, INR price and MRP, specs, 2 featured, 1 not available, each with one generated placeholder WebP image (Pillow, brand-green background with the product name). Never runs automatically and refuses to run when `APP_ENV=production`.
+
+- [ ] **Step 1:** Write tests: `test_seed_creates_products_across_all_three_categories`, `test_seed_is_idempotent_second_run_adds_nothing`, `test_seed_refuses_in_production`, `test_seeded_products_visible_on_public_list_and_have_images`.
+- [ ] **Step 2:** Run the test file. Expected: FAIL.
+- [ ] **Step 3:** Implement `run(db: Session, upload_dir: Path) -> dict[str, int]` returning counts, plus the CLI wrapper. Add `app_env` to settings (default `development`).
+- [ ] **Step 4:** Run the tests and run the script once against the dev DB. Expected: PASS; `GET /api/products` returns the items.
+- [ ] **Step 5:** Commit `feat: demo data seed script`.
+
+### Task 8d: Public page layout polish (added after owner feedback)
+
+**Files:**
+- Create: `frontend/src/components/Hero.tsx`, `src/components/Footer.tsx`
+- Modify: `src/layouts/PublicLayout.tsx`, `src/pages/Home.tsx`, `src/pages/Category.tsx`, `src/components/ProductCard.tsx`
+- Test: `src/components/Footer.test.tsx`, `src/pages/Home.test.tsx`
+
+**Interfaces:**
+- Consumes: `shopConfig`, product list API, existing `ProductCard`.
+- Produces: `<Hero/>` (full-width green banner: headline, one line, "Shop now" and "Book shop visit" buttons), `<Footer/>` on every public page (shop name, address, hours, tel/WhatsApp/map links, the four nav links).
+
+- [ ] **Step 1:** Write tests: `Footer::shows_address_hours_and_contact_links_from_config`, `Footer::lists_four_nav_links`, `Home::renders_hero_and_category_tiles`, `Home::shows_friendly_empty_state_when_no_featured_products`.
+- [ ] **Step 2:** Run `npm test`. Expected: FAIL.
+- [ ] **Step 3:** Implement. Content width stays centred (max 1200px) but the hero background is full-width; product grid is 2 columns on phones, 3 from `md`, 4 from `lg`; the page uses `min-h-screen` with the footer pushed to the bottom so short pages do not leave a blank area; category tiles show an icon/emoji and are taller on desktop. The mobile layout at 360px must stay unchanged in feel: no horizontal scroll.
+- [ ] **Step 4:** Run `npm test` and `npm run build`. Expected: PASS.
+- [ ] **Step 5:** Commit `feat: hero, footer and responsive grid polish`.
+
 ### Task 9: Admin screens for products, bookings, employees
 
 **Files:**
@@ -213,6 +263,21 @@
 - [ ] **Step 3:** Implement and fill in `stock_in_this_month` on the dashboard. The frontend has Day, Week and Month tabs and an add form defaulting to today.
 - [ ] **Step 4:** Run. Expected: PASS.
 - [ ] **Step 5:** Commit `feat: stock entries and reports`.
+
+### Task 11b: Consistent loaders everywhere (added after owner request)
+
+**Files:**
+- Create: `frontend/src/components/Loader.tsx` (exports `Spinner`, `PageLoader`, `InlineLoader`, `ButtonSpinner`, `SkeletonCard`, `SkeletonRows`), `src/components/Loader.test.tsx`
+- Modify: every page and form that fetches or submits (public Home, Category/Shop, Product, BookVisitSheet; admin Login, Dashboard, Products, ProductForm, Bookings, Employees, Customers, CustomerForm, Stock), the lazy route fallback in `src/App.tsx`, and the auth restore state in `RequireRole`.
+
+**Interfaces:**
+- Produces: `<Spinner size="sm|md|lg" label?: string/>` (CSS-only, brand green, `role="status"`, visually hidden label "Loading", respects `prefers-reduced-motion`), `<PageLoader/>` (centred spinner for whole-page waits, min-height so the footer does not jump), `<InlineLoader label/>` (spinner + short text for sections), `<ButtonSpinner/>` (spinner inside a button; the button shows it and is disabled and `aria-busy="true"` while busy), `<SkeletonCard/>` and `<SkeletonRows count/>` (shimmer placeholders for product grids and admin lists).
+
+- [ ] **Step 1:** Write tests: `Loader::spinner_has_status_role_and_accessible_label`, `Loader::button_spinner_sets_aria_busy_and_disables`, `Loader::skeleton_rows_renders_requested_count`, `Loader::reduced_motion_disables_animation_class`, `Pages::each_data_page_shows_loader_while_fetching` (one parametrised test over Home, Category, Product, Dashboard, Products, Bookings, Employees, Customers, Stock with a never-resolving mocked api).
+- [ ] **Step 2:** Run `npm test`. Expected: FAIL.
+- [ ] **Step 3:** Implement the components, then replace every ad-hoc "Loading..." text or spinner with them: skeleton grids for product lists, skeleton rows for admin lists, `PageLoader` for route-level and auth-restore waits, `ButtonSpinner` on every submit/save/delete/payment button. Wrap lazy routes in `Suspense` with `PageLoader`. Show a loader only after a 150 ms delay so fast responses do not flash.
+- [ ] **Step 4:** Run `npm test` and `npm run build`. Expected: PASS, no new warnings.
+- [ ] **Step 5:** Commit `feat: consistent loaders across the app`.
 
 ### Task 12: Invoices and PDF
 
