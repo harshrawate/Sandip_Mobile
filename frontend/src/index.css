@@ -12,3 +12,11 @@
   .card { @apply rounded-xl border border-gray-200 bg-white p-4 shadow-sm; }
   .btn-primary { @apply tap rounded-xl bg-brand-600 px-4 font-medium text-white hover:bg-brand-700; }
 }
+
+@layer components {
+  .skeleton {
+    background-color: #f3f4f6;
+    background-image: linear-gradient(90deg, #f3f4f6 25%, #e5e7eb 50%, #f3f4f6 75%);
+    background-size: 200% 100%;
+  }
+}

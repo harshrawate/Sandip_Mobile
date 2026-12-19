@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import type { Category, ProductImage } from "../api/catalog";
+import { ButtonSpinner, Spinner } from "../components/Loader";
 
 export interface AdminProduct {
   id: number;
@@ -54,6 +55,8 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState<File | null>(null);
+  const [removing, setRemoving] = useState<number | null>(null);
 
   function validate() {
     const e: Record<string, string> = {};
@@ -101,6 +104,7 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
     for (const f of [...files]) {
       const fd = new FormData();
       fd.append("file", f);
+      setUploading(f);
       try {
         saved = await api.post<AdminProduct>(`/api/admin/products/${saved.id}/images`, fd);
         setProduct(saved);
@@ -111,16 +115,19 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
         setServerError(
           `Product saved, but photo "${f.name}" failed: ${err instanceof ApiError ? err.message : "upload error"}`,
         );
+        setUploading(null);
         setSaving(false);
         return;
       }
     }
+    setUploading(null);
     setSaving(false);
     onSaved(saved);
   }
 
   async function removeImage(id: number) {
-    if (!product) return;
+    if (!product || removing !== null) return;
+    setRemoving(id);
     try {
       await api.del(`/api/admin/products/${product.id}/images/${id}`);
       setImages((imgs) => imgs.filter((i) => i.id !== id));
@@ -130,6 +137,7 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
     } catch (err) {
       setServerError(err instanceof ApiError ? err.message : "Could not remove photo.");
     }
+    setRemoving(null);
   }
 
   const previews = useMemo(() => files.map((f) => URL.createObjectURL?.(f) ?? ""), [files]);
@@ -205,7 +213,8 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
               <li key={im.id} className="flex flex-col items-center gap-1">
                 <img src={im.url} alt="" className="h-20 w-20 rounded-lg object-cover" />
                 {isAdmin && (
-                  <button type="button" className="min-h-[44px] px-2 text-sm text-red-600" onClick={() => removeImage(im.id)}>
+                  <button type="button" disabled={removing !== null} aria-busy={removing === im.id} className="min-h-[44px] px-2 text-sm text-red-600 disabled:opacity-60" onClick={() => removeImage(im.id)}>
+                    {removing === im.id && <ButtonSpinner />}
                     Remove photo
                   </button>
                 )}
@@ -218,8 +227,13 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
         {files.length > 0 && (
           <ul className="mt-2 flex flex-wrap gap-2">
             {files.map((f, i) => (
-              <li key={i}>
-                <img src={previews[i]} alt={`Preview ${f.name}`} className="h-20 w-20 rounded-lg object-cover" />
+              <li key={i} className="relative">
+                <img src={previews[i]} alt={`Preview ${f.name}`} className={`h-20 w-20 rounded-lg object-cover ${uploading === f ? "opacity-50" : ""}`} />
+                {uploading === f && (
+                  <span className="absolute inset-0 flex items-center justify-center">
+                    <Spinner size="md" label={`Uploading ${f.name}`} />
+                  </span>
+                )}
               </li>
             ))}
           </ul>
@@ -248,7 +262,8 @@ export function ProductForm({ product: initial, categories, onSaved, onChanged, 
       )}
 
       <div className="flex gap-3">
-        <button type="submit" disabled={saving} className="min-h-[48px] flex-1 rounded-lg bg-gray-900 px-4 text-base font-semibold text-white disabled:opacity-50">
+        <button type="submit" disabled={saving} aria-busy={saving} className="min-h-[48px] flex-1 rounded-lg bg-gray-900 px-4 text-base font-semibold text-white disabled:opacity-50">
+          {saving && <ButtonSpinner />}
           {saving ? "Saving..." : "Save product"}
         </button>
         <button type="button" onClick={onCancel} className="min-h-[48px] rounded-lg border px-4 text-base">

@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { ButtonSpinner, InlineLoader, SkeletonRows } from "../components/Loader";
 import { formatINR } from "../lib/format";
 import { CustomerForm, type Customer, type CustomerValues } from "./CustomerForm";
 
@@ -41,7 +42,7 @@ function PaymentSheet({ c, onDone, onCancel }: { c: Customer; onDone: (c: Custom
       <input id={`pay-${c.id}`} inputMode="decimal" className="min-h-[44px] w-full rounded-lg border px-3 text-base" value={amount} onChange={(e) => setAmount(e.target.value)} />
       {error && <p role="alert" className="text-sm text-red-600">{error}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={busy} className="min-h-[44px] flex-1 rounded-lg bg-gray-900 px-4 text-white disabled:opacity-50">Save payment</button>
+        <button type="submit" disabled={busy} aria-busy={busy} className="min-h-[44px] flex-1 rounded-lg bg-gray-900 px-4 text-white disabled:opacity-50">{busy && <ButtonSpinner />}Save payment</button>
         <button type="button" className="min-h-[44px] rounded-lg border px-4" onClick={onCancel}>Cancel</button>
       </div>
     </form>
@@ -116,7 +117,7 @@ function CustomerCard({ c, isAdmin, onChange, onRemove, onError }: {
         <div role="alertdialog" aria-label="Confirm delete" className="mt-2 rounded-lg border bg-yellow-50 p-3">
           <p className="mb-2">Delete {c.name}?{Number(c.dues) > 0 && ` They still owe ${money(c.dues)}.`} This cannot be undone.</p>
           <div className="flex gap-2">
-            <button disabled={deleting} className="min-h-[44px] rounded-lg bg-red-700 px-4 text-white disabled:opacity-50" onClick={remove}>Yes, delete</button>
+            <button disabled={deleting} aria-busy={deleting} className="min-h-[44px] rounded-lg bg-red-700 px-4 text-white disabled:opacity-50" onClick={remove}>{deleting && <ButtonSpinner />}Yes, delete</button>
             <button className="min-h-[44px] rounded-lg border px-4" onClick={() => setMode("")}>Cancel</button>
           </div>
         </div>
@@ -135,16 +136,18 @@ export function Customers() {
   const [adding, setAdding] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
     const t = setTimeout(() => {
       const params = new URLSearchParams();
       if (q.trim()) params.set("q", q.trim());
       params.set("sort", highestFirst ? "dues_desc" : "name");
       api.get<Customer[]>(`/api/admin/customers?${params}`)
-        .then((l) => { if (!cancelled) { setList(l); setError(""); } })
-        .catch(() => { if (!cancelled) setError("Could not load customers."); });
+        .then((l) => { if (!cancelled) { setList(l); setError(""); setLoading(false); } })
+        .catch(() => { if (!cancelled) { setError("Could not load customers."); setLoading(false); } });
     }, q ? 250 : 0);
     return () => { cancelled = true; clearTimeout(t); };
   }, [q, highestFirst]);
@@ -178,7 +181,8 @@ export function Customers() {
         </button>
       </div>
       {error && <p role="alert" className="text-red-600">{error}</p>}
-      {list === null && !error && <p>Loading...</p>}
+      {list === null && !error && <SkeletonRows count={4} />}
+      {list !== null && loading && !error && <InlineLoader label="Updating list" />}
       {list?.length === 0 && <p className="text-gray-600">No customers found.</p>}
       <ul className="divide-y rounded-xl border bg-white">
         {list?.map((c) => (

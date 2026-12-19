@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { api } from "../api/client";
 import type { Category as Cat, Product } from "../api/catalog";
 import { FilterSheet, type Filters } from "../components/FilterSheet";
+import { InlineLoader } from "../components/Loader";
 import { ProductCard, ProductGridSkeleton } from "../components/ProductCard";
 
 export function Category({ title: pageTitle }: { title?: string } = {}) {
@@ -18,6 +19,8 @@ export function Category({ title: pageTitle }: { title?: string } = {}) {
 
   const [products, setProducts] = useState<Product[] | null>(null);
   const [error, setError] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const scope = useRef("");
   const [title, setTitle] = useState("");
   const [brands, setBrands] = useState<string[]>([]);
   const [showFilters, setShowFilters] = useState(false);
@@ -48,19 +51,32 @@ export function Category({ title: pageTitle }: { title?: string } = {}) {
 
   useEffect(() => {
     let live = true;
-    setProducts(null);
+    // A new category or search starts clean; changing only filters keeps results visible.
+    const key = `${categorySlug ?? ""}|${q}`;
+    if (scope.current !== key) {
+      scope.current = key;
+      setProducts(null);
+    }
+    // Keep the previous results on screen while a new filter loads.
+    setRefreshing(true);
     setError(false);
     api
       .get<Product[]>(`/api/products?${query}`)
       .then((list) => {
         if (!live) return;
         setProducts(list);
+        setRefreshing(false);
         setBrands((prev) => [...new Set([...prev, ...list.map((p) => p.brand).filter(Boolean)])].sort());
       })
-      .catch(() => live && setError(true));
+      .catch(() => {
+        if (!live) return;
+        setError(true);
+        setRefreshing(false);
+      });
     return () => {
       live = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query]);
 
   function apply(f: Filters) {
@@ -87,6 +103,7 @@ export function Category({ title: pageTitle }: { title?: string } = {}) {
           Filter &amp; sort
         </button>
       </div>
+      {refreshing && products !== null && !error && <InlineLoader label="Updating results" />}
       {error ? (
         <p role="alert" className="card text-center text-red-700">
           Could not load products. Please check your connection and try again.
@@ -96,7 +113,7 @@ export function Category({ title: pageTitle }: { title?: string } = {}) {
       ) : products.length === 0 ? (
         <p className="card text-center text-gray-600">No products found. Try changing the filters.</p>
       ) : (
-        <div data-testid="product-grid" className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4">
+        <div data-testid="product-grid" aria-busy={refreshing} className={`${refreshing ? "opacity-60 " : ""}grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4`}>
           {products.map((p) => (
             <ProductCard key={p.id} product={p} />
           ))}

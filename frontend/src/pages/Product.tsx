@@ -42,10 +42,12 @@ export function Product() {
     );
   if (!p)
     return (
-      <div className="animate-pulse space-y-3" aria-busy="true" aria-label="Loading product">
-        <div className="aspect-square rounded-xl bg-gray-100" />
-        <div className="h-6 w-3/4 rounded bg-gray-100" />
-        <div className="h-6 w-1/3 rounded bg-gray-100" />
+      <div role="status" aria-label="Loading product" aria-busy="true" className="space-y-3">
+        <div className="skeleton aspect-square rounded-xl motion-safe:animate-shimmer" />
+        <div className="skeleton h-3 w-1/4 rounded motion-safe:animate-shimmer" />
+        <div className="skeleton h-6 w-3/4 rounded motion-safe:animate-shimmer" />
+        <div className="skeleton h-7 w-1/3 rounded motion-safe:animate-shimmer" />
+        <div className="skeleton h-20 w-full rounded motion-safe:animate-shimmer" />
       </div>
     );
 

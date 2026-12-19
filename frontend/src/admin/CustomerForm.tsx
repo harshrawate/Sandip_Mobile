@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from "react";
+import { ButtonSpinner } from "../components/Loader";
 import { normalizePhone } from "../lib/format";
 
 export interface Customer {
@@ -84,7 +85,8 @@ export function CustomerForm({
       </div>
       {(problem || error) && <p role="alert" className="text-red-600">{problem || error}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={saving} className="min-h-[48px] flex-1 rounded-lg bg-gray-900 text-base font-semibold text-white disabled:opacity-50">
+        <button type="submit" disabled={saving} aria-busy={saving} className="min-h-[48px] flex-1 rounded-lg bg-gray-900 text-base font-semibold text-white disabled:opacity-50">
+          {saving && <ButtonSpinner />}
           {saving ? "Saving..." : initial ? "Save customer" : "Create customer"}
         </button>
         <button type="button" className="min-h-[48px] rounded-lg border px-4" onClick={onCancel}>Cancel</button>

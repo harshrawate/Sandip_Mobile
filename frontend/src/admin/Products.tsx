@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import type { Category } from "../api/catalog";
+import { ButtonSpinner, SkeletonRows } from "../components/Loader";
 import { formatINR } from "../lib/format";
 import { ProductForm, type AdminProduct } from "./ProductForm";
 
@@ -13,6 +14,7 @@ export function Products() {
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState<AdminProduct | "new" | null>(null);
   const [error, setError] = useState("");
+  const [working, setWorking] = useState<{ id: number; what: "hide" | "delete" } | null>(null);
 
   useEffect(() => {
     Promise.all([api.get<AdminProduct[]>("/api/admin/products"), api.get<Category[]>("/api/categories")])
@@ -39,23 +41,29 @@ export function Products() {
   }
 
   async function toggleHidden(p: AdminProduct) {
+    if (working) return;
     setError("");
+    setWorking({ id: p.id, what: "hide" });
     try {
       upsert(await api.patch<AdminProduct>(`/api/admin/products/${p.id}`, { is_hidden: !p.is_hidden }));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not update product.");
     }
+    setWorking(null);
   }
 
   async function remove(p: AdminProduct) {
     if (!window.confirm(`Delete "${p.name}"? This cannot be undone.`)) return;
+    if (working) return;
     setError("");
+    setWorking({ id: p.id, what: "delete" });
     try {
       await api.del(`/api/admin/products/${p.id}`);
       setProducts((list) => (list ?? []).filter((x) => x.id !== p.id));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Could not delete product.");
     }
+    setWorking(null);
   }
 
   if (editing) {
@@ -92,7 +100,7 @@ export function Products() {
         className="mb-4 min-h-[44px] w-full rounded-lg border px-3 text-base"
       />
       {error && <p role="alert" className="mb-3 text-red-600">{error}</p>}
-      {products === null && !error && <p>Loading...</p>}
+      {products === null && !error && <SkeletonRows count={5} />}
       {products && shown.length === 0 && <p className="text-gray-600">No products found.</p>}
       <ul className="divide-y rounded-xl border bg-white">
         {shown.map((p) => (
@@ -118,11 +126,13 @@ export function Products() {
               <button className="min-h-[44px] rounded-lg border px-4" onClick={() => setEditing(p)} aria-label={`Edit ${p.name}`}>
                 Edit
               </button>
-              <button className="min-h-[44px] rounded-lg border px-4" onClick={() => toggleHidden(p)} aria-label={`${p.is_hidden ? "Unhide" : "Hide"} ${p.name}`}>
+              <button className="min-h-[44px] rounded-lg border px-4 disabled:opacity-60" disabled={working !== null} aria-busy={working?.id === p.id && working.what === "hide"} onClick={() => toggleHidden(p)} aria-label={`${p.is_hidden ? "Unhide" : "Hide"} ${p.name}`}>
+                {working?.id === p.id && working.what === "hide" && <ButtonSpinner />}
                 {p.is_hidden ? "Unhide" : "Hide"}
               </button>
               {isAdmin && (
-                <button className="min-h-[44px] rounded-lg border border-red-300 px-4 text-red-700" onClick={() => remove(p)} aria-label={`Delete ${p.name}`}>
+                <button className="min-h-[44px] rounded-lg border border-red-300 px-4 text-red-700 disabled:opacity-60" disabled={working !== null} aria-busy={working?.id === p.id && working.what === "delete"} onClick={() => remove(p)} aria-label={`Delete ${p.name}`}>
+                  {working?.id === p.id && working.what === "delete" && <ButtonSpinner />}
                   Delete
                 </button>
               )}

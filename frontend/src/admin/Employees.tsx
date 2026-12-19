@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api/client";
 import { useAuth, type User } from "../auth/AuthContext";
+import { ButtonSpinner, SkeletonRows } from "../components/Loader";
 
 function friendly(e: unknown): string {
   if (e instanceof ApiError) {
@@ -24,33 +25,40 @@ function EmployeeRow({ emp, onChange, onError }: { emp: User; onChange: (u: User
   const [resetting, setResetting] = useState(false);
   const [pw, setPw] = useState("");
   const [pwError, setPwError] = useState("");
+  const [busy, setBusy] = useState<"" | "edit" | "toggle" | "reset">("");
 
-  async function patch(body: Record<string, unknown>) {
+  async function patch(body: Record<string, unknown>, what: "edit" | "toggle") {
+    if (busy) return false;
     onError("");
+    setBusy(what);
     try {
       onChange(await api.patch<User>(`/api/employees/${emp.id}`, body));
       return true;
     } catch (e) {
       onError(friendly(e));
       return false;
+    } finally {
+      setBusy("");
     }
   }
 
   async function saveEdit(ev: FormEvent) {
     ev.preventDefault();
-    if (await patch({ name, email })) setEditing(false);
+    if (await patch({ name, email }, "edit")) setEditing(false);
   }
 
   async function toggleActive() {
-    await patch({ is_active: !emp.is_active });
+    await patch({ is_active: !emp.is_active }, "toggle");
     setConfirming(false);
   }
 
   async function reset(ev: FormEvent) {
     ev.preventDefault();
+    if (busy) return;
     if (pw.length < 8) return setPwError("Password must be at least 8 characters.");
     setPwError("");
     setResetOk(false);
+    setBusy("reset");
     try {
       await api.post(`/api/employees/${emp.id}/reset-password`, { password: pw });
       setResetting(false);
@@ -59,6 +67,7 @@ function EmployeeRow({ emp, onChange, onError }: { emp: User; onChange: (u: User
     } catch (e) {
       setPwError(friendly(e));
     }
+    setBusy("");
     setPw("");
   }
 
@@ -88,7 +97,7 @@ function EmployeeRow({ emp, onChange, onError }: { emp: User; onChange: (u: User
         <div role="alertdialog" aria-label="Confirm" className="mt-2 rounded-lg border bg-yellow-50 p-3">
           <p className="mb-2">{emp.is_active ? `Deactivate ${emp.name}? They will not be able to log in.` : `Activate ${emp.name}?`}</p>
           <div className="flex gap-2">
-            <button className="min-h-[44px] rounded-lg bg-gray-900 px-4 text-white" onClick={toggleActive}>Yes, confirm</button>
+            <button disabled={busy !== ""} aria-busy={busy === "toggle"} className="min-h-[44px] rounded-lg bg-gray-900 px-4 text-white disabled:opacity-60" onClick={toggleActive}>{busy === "toggle" && <ButtonSpinner />}Yes, confirm</button>
             <button className="min-h-[44px] rounded-lg border px-4" onClick={() => setConfirming(false)}>Cancel</button>
           </div>
         </div>
@@ -97,14 +106,14 @@ function EmployeeRow({ emp, onChange, onError }: { emp: User; onChange: (u: User
         <form onSubmit={saveEdit} className="mt-2 flex flex-col gap-2">
           <input aria-label="Name" className={input} value={name} onChange={(e) => setName(e.target.value)} />
           <input aria-label="Email" type="email" className={input} value={email} onChange={(e) => setEmail(e.target.value)} />
-          <button type="submit" className="min-h-[44px] rounded-lg bg-gray-900 px-4 text-white">Save changes</button>
+          <button type="submit" disabled={busy !== ""} aria-busy={busy === "edit"} className="min-h-[44px] rounded-lg bg-gray-900 px-4 text-white disabled:opacity-60">{busy === "edit" && <ButtonSpinner />}Save changes</button>
         </form>
       )}
       {resetting && (
         <form onSubmit={reset} className="mt-2 flex flex-col gap-2">
           <input aria-label="New password" type="password" autoComplete="new-password" className={input} value={pw} onChange={(e) => setPw(e.target.value)} />
           {pwError && <p role="alert" className="text-sm text-red-600">{pwError}</p>}
-          <button type="submit" className="min-h-[44px] rounded-lg bg-gray-900 px-4 text-white">Set new password</button>
+          <button type="submit" disabled={busy !== ""} aria-busy={busy === "reset"} className="min-h-[44px] rounded-lg bg-gray-900 px-4 text-white disabled:opacity-60">{busy === "reset" && <ButtonSpinner />}Set new password</button>
         </form>
       )}
     </li>
@@ -170,7 +179,8 @@ export function Employees() {
           </div>
           {formError && <p role="alert" className="text-red-600">{formError}</p>}
           <div className="flex gap-2">
-            <button type="submit" disabled={saving} className="min-h-[48px] flex-1 rounded-lg bg-gray-900 text-base font-semibold text-white disabled:opacity-50">
+            <button type="submit" disabled={saving} aria-busy={saving} className="min-h-[48px] flex-1 rounded-lg bg-gray-900 text-base font-semibold text-white disabled:opacity-50">
+              {saving && <ButtonSpinner />}
               {saving ? "Saving..." : "Create employee"}
             </button>
             <button type="button" className="min-h-[48px] rounded-lg border px-4" onClick={() => setAdding(false)}>Cancel</button>
@@ -178,7 +188,7 @@ export function Employees() {
         </form>
       )}
       {error && <p role="alert" className="text-red-600">{error}</p>}
-      {list === null && !error && <p>Loading...</p>}
+      {list === null && !error && <SkeletonRows count={3} />}
       <ul className="divide-y rounded-xl border bg-white">
         {list?.map((u) => (
           <EmployeeRow key={u.id} emp={u} onError={setError} onChange={(n) => setList((l) => (l ?? []).map((x) => (x.id === n.id ? n : x)))} />

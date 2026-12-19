@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api/client";
 import type { Product } from "../api/catalog";
 import { useAuth } from "../auth/AuthContext";
+import { ButtonSpinner, InlineLoader, SkeletonRows } from "../components/Loader";
 import { formatINR } from "../lib/format";
 
 export interface StockEntry {
@@ -125,7 +126,7 @@ function StockForm({ initial, products, saving, error, onSubmit, onCancel }: {
         <textarea id={`${id}-note`} className={`${input} py-2`} rows={2} value={note} onChange={(e) => setNote(e.target.value)} /></div>
       {shown && <p role="alert" className="text-sm text-red-600">{shown}</p>}
       <div className="flex gap-2">
-        <button type="submit" disabled={saving} className="min-h-[48px] flex-1 rounded-lg bg-gray-900 px-4 text-base font-semibold text-white disabled:opacity-50">{initial ? "Save entry" : "Add entry"}</button>
+        <button type="submit" disabled={saving} aria-busy={saving} className="min-h-[48px] flex-1 rounded-lg bg-gray-900 px-4 text-base font-semibold text-white disabled:opacity-50">{saving && <ButtonSpinner />}{initial ? "Save entry" : "Add entry"}</button>
         <button type="button" onClick={onCancel} className="min-h-[48px] rounded-lg border px-4 text-base">Cancel</button>
       </div>
     </form>
@@ -140,6 +141,7 @@ export function Stock() {
   const [report, setReport] = useState<Report | null>(null);
   const [error, setError] = useState("");
   const [reload, setReload] = useState(0);
+  const [fetching, setFetching] = useState(true);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
@@ -149,10 +151,12 @@ export function Stock() {
 
   useEffect(() => {
     let cancelled = false;
-    setReport(null);
+    // Keep the previous report visible while refetching; drop any stale error.
+    setFetching(true);
+    setError("");
     api.get<Report>(`/api/admin/stock/report?period=${period}&date=${date}`)
-      .then((r) => { if (!cancelled) { setReport(r); setError(""); } })
-      .catch(() => { if (!cancelled) setError("Could not load the stock report."); });
+      .then((r) => { if (!cancelled) { setReport(r); setError(""); setFetching(false); } })
+      .catch(() => { if (!cancelled) { setError("Could not load the stock report."); setFetching(false); } });
     return () => { cancelled = true; };
   }, [period, date, reload]);
 
@@ -229,7 +233,20 @@ export function Stock() {
       </div>
 
       {error && <p role="alert" className="mb-2 text-red-600">{error}</p>}
-      {!report && !error && <p>Loading...</p>}
+      {!report && !error && (
+        <div role="status" aria-label="Loading stock report" aria-busy="true">
+          <div className="mb-4 grid grid-cols-2 gap-3" aria-hidden="true">
+            {[0, 1].map((i) => (
+              <div key={i} className="rounded-xl border bg-white p-3">
+                <div className="skeleton h-3 w-1/2 rounded motion-safe:animate-shimmer" />
+                <div className="skeleton mt-2 h-6 w-2/3 rounded motion-safe:animate-shimmer" />
+              </div>
+            ))}
+          </div>
+          <SkeletonRows count={3} />
+        </div>
+      )}
+      {report && fetching && !error && <InlineLoader label="Updating report" />}
       {report && (
         <>
           <p className="mb-2 text-sm text-gray-600">{report.from === report.to ? report.from : `${report.from} to ${report.to}`}</p>
@@ -270,7 +287,7 @@ export function Stock() {
                       <div role="alertdialog" aria-label="Confirm delete" className="mt-2 rounded-lg border bg-yellow-50 p-3">
                         <p className="mb-2">Delete {e.item_name}? This cannot be undone.</p>
                         <div className="flex gap-2">
-                          <button disabled={busy} onClick={() => remove(e.id)} className="min-h-[44px] rounded-lg bg-red-700 px-4 text-white disabled:opacity-50">{busy ? "Deleting..." : "Yes, delete"}</button>
+                          <button disabled={busy} aria-busy={busy} onClick={() => remove(e.id)} className="min-h-[44px] rounded-lg bg-red-700 px-4 text-white disabled:opacity-50">{busy && <ButtonSpinner />}{busy ? "Deleting..." : "Yes, delete"}</button>
                           <button className="min-h-[44px] rounded-lg border px-4" onClick={() => setDeleting(null)}>Cancel</button>
                         </div>
                       </div>

@@ -2,6 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { ApiError } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
+import { ButtonSpinner } from "../components/Loader";
 
 export function Login() {
   const { login } = useAuth();
@@ -61,8 +62,10 @@ export function Login() {
         <button
           type="submit"
           disabled={busy}
+          aria-busy={busy}
           className="rounded-lg bg-gray-900 px-4 py-3 text-lg font-semibold text-white disabled:opacity-60"
         >
+          {busy && <ButtonSpinner />}
           {busy ? "Signing in..." : "Sign in"}
         </button>
       </form>

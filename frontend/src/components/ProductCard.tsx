@@ -1,5 +1,6 @@
 import { Link } from "react-router-dom";
 import type { Product } from "../api/catalog";
+import { SkeletonCard } from "./Loader";
 import { discountPercent, formatINR } from "../lib/format";
 
 export function ProductCard({ product }: { product: Product }) {
@@ -44,16 +45,14 @@ export function ProductCard({ product }: { product: Product }) {
 
 export function ProductGridSkeleton({ count = 6 }: { count?: number }) {
   return (
-    <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4" aria-busy="true" aria-label="Loading products">
+    <div
+      role="status"
+      aria-label="Loading products"
+      aria-busy="true"
+      className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-4"
+    >
       {Array.from({ length: count }, (_, i) => (
-        <div key={i} className="animate-pulse overflow-hidden rounded-xl border border-gray-200">
-          <div className="aspect-square bg-gray-100" />
-          <div className="space-y-2 p-3">
-            <div className="h-3 w-1/2 rounded bg-gray-100" />
-            <div className="h-4 w-full rounded bg-gray-100" />
-            <div className="h-4 w-1/3 rounded bg-gray-100" />
-          </div>
-        </div>
+        <SkeletonCard key={i} />
       ))}
     </div>
   );

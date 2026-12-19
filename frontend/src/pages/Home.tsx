@@ -73,11 +73,16 @@ export function Home() {
             Shop by category
           </h2>
           {cats === null && !error ? (
-            <div className="grid grid-cols-3 gap-3" aria-busy="true">
+            <div
+              role="status"
+              aria-label="Loading categories"
+              aria-busy="true"
+              className="grid grid-cols-3 gap-3"
+            >
               {[0, 1, 2].map((i) => (
                 <div
                   key={i}
-                  className="h-24 animate-pulse md:h-36 rounded-xl bg-gray-100"
+                  className="skeleton h-24 rounded-xl motion-safe:animate-shimmer md:h-36"
                 />
               ))}
             </div>

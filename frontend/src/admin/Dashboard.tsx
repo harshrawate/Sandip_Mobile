@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api/client";
+import { SkeletonRows } from "../components/Loader";
 import { formatINR } from "../lib/format";
 
 interface LatestBooking {
@@ -40,7 +41,22 @@ export function Dashboard() {
   }, []);
 
   if (error) return <p className="p-4 text-red-600">Could not load dashboard.</p>;
-  if (!data) return <p className="p-4">Loading...</p>;
+  if (!data)
+    return (
+      <div className="p-4">
+        <h1 className="mb-4 text-xl font-semibold">Dashboard</h1>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-3" aria-hidden="true">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <div key={i} className="rounded-xl border bg-white p-4">
+              <div className="skeleton h-3 w-2/3 rounded motion-safe:animate-shimmer" />
+              <div className="skeleton mt-3 h-7 w-1/2 rounded motion-safe:animate-shimmer" />
+            </div>
+          ))}
+        </div>
+        <h2 className="mb-2 mt-6 text-lg font-semibold">Latest bookings</h2>
+        <SkeletonRows count={3} />
+      </div>
+    );
 
   return (
     <div className="p-4">

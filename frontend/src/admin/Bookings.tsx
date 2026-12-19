@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api, ApiError } from "../api/client";
+import { ButtonSpinner, SkeletonRows } from "../components/Loader";
 
 type Status = "new" | "contacted" | "visited" | "closed";
 export interface Booking {
@@ -74,7 +75,8 @@ function BookingCard({ booking, productName }: { booking: Booking; productName?:
           />
         </label>
         <div className="flex items-center gap-3">
-          <button onClick={save} disabled={saving} className="min-h-[44px] rounded-lg bg-gray-900 px-5 text-base font-semibold text-white disabled:opacity-50">
+          <button onClick={save} disabled={saving} aria-busy={saving} className="min-h-[44px] rounded-lg bg-gray-900 px-5 text-base font-semibold text-white disabled:opacity-50">
+            {saving && <ButtonSpinner />}
             {saving ? "Saving..." : "Save"}
           </button>
           {msg && (
@@ -127,7 +129,7 @@ export function Bookings() {
         ))}
       </div>
       {error && <p role="alert" className="text-red-600">{error}</p>}
-      {bookings === null && !error && <p>Loading...</p>}
+      {bookings === null && !error && <SkeletonRows count={3} />}
       {bookings && bookings.length === 0 && <p className="text-gray-600">No bookings.</p>}
       <ul className="flex flex-col gap-3">
         {bookings?.map((b) => (

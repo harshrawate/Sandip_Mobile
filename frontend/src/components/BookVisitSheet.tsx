@@ -3,6 +3,7 @@ import { ApiError, api } from "../api/client";
 import { normalizePhone } from "../lib/format";
 import { SHOP_ADDRESS, SHOP_HOURS, SHOP_MAP_URL } from "../shopConfig";
 import { BottomSheet } from "./BottomSheet";
+import { ButtonSpinner } from "./Loader";
 
 interface Props {
   productId?: number;
@@ -106,7 +107,8 @@ export function BookVisitSheet({ productId, onClose }: Props) {
             {error}
           </p>
         )}
-        <button type="submit" disabled={busy} className="btn-primary w-full disabled:opacity-60">
+        <button type="submit" disabled={busy} aria-busy={busy} className="btn-primary w-full disabled:opacity-60">
+          {busy && <ButtonSpinner />}
           {busy ? "Sending..." : "Confirm visit"}
         </button>
       </form>
