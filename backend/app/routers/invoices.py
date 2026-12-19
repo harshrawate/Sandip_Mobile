@@ -8,7 +8,6 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.audit import log_action
-from app.config import settings
 from app.db import get_session
 from app.deps import require_role
 from app.invoice_math import ItemIn, compute
@@ -16,7 +15,8 @@ from app.models.customer import Customer
 from app.models.invoice import Invoice, InvoiceItem, InvoiceStatus, invoice_number_seq
 from app.models.user import Role, User
 from app.pagination import Page, page_params, paginate
-from app.pdf import ShopInfo, render_invoice
+from app.pdf import render_invoice
+from app.shop_profile import shop_info
 from app.routers import dashboard
 from app.routers.customers import _get as _get_customer, add_dues
 
@@ -178,8 +178,7 @@ def get_invoice(invoice_id: int, db: Session = Depends(get_session), _: User = D
 @router.get("/{invoice_id}/pdf")
 def invoice_pdf(invoice_id: int, db: Session = Depends(get_session), _: User = Depends(_staff)):
     inv = _get(db, invoice_id)
-    shop = ShopInfo(name=settings.shop_name, address=settings.shop_address, phone=settings.shop_phone,
-                    gstin=settings.shop_gstin)
+    shop = shop_info(db)
     return Response(render_invoice(inv, shop), media_type="application/pdf",
                     headers={"Content-Disposition": f'inline; filename="{inv.number}.pdf"'})
 

@@ -18,6 +18,8 @@ const ITEMS: Item[] = [
   { to: "/admin/customers", label: "Customers" },
   { to: "/admin/stock", label: "Stock" },
   { to: "/admin/invoices", label: "Invoices" },
+  { to: "/admin/offers", label: "Offers" },
+  { to: "/admin/shop-profile", label: "Shop profile", adminOnly: true },
   { to: "/admin/employees", label: "Employees", adminOnly: true },
 ];
 

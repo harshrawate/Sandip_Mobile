@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { ApiError, api } from "../api/client";
 import { normalizePhone } from "../lib/format";
-import { SHOP_ADDRESS, SHOP_HOURS, SHOP_MAP_URL } from "../shopConfig";
+import { useShopProfile } from "../shopProfile";
 import { BottomSheet } from "./BottomSheet";
 import { ButtonSpinner } from "./Loader";
 
@@ -20,6 +20,7 @@ function friendlyError(e: unknown): string {
 }
 
 export function BookVisitSheet({ productId, onClose }: Props) {
+  const shop = useShopProfile();
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [website, setWebsite] = useState("");
@@ -56,9 +57,9 @@ export function BookVisitSheet({ productId, onClose }: Props) {
       <BottomSheet title="Visit booked" onClose={onClose}>
         <p className="mb-3 text-gray-700">Thank you! We will call you shortly to confirm. Visit us at:</p>
         <div className="card mb-4 space-y-1">
-          <p className="font-medium">{SHOP_ADDRESS}</p>
-          <p className="text-sm text-gray-600">{SHOP_HOURS}</p>
-          <a href={SHOP_MAP_URL} target="_blank" rel="noreferrer" className="tap text-brand-700 underline">
+          <p className="font-medium">{shop.address}</p>
+          <p className="text-sm text-gray-600">{shop.hours}</p>
+          <a href={shop.mapUrl} target="_blank" rel="noreferrer" className="tap text-brand-700 underline">
             Open in maps
           </a>
         </div>

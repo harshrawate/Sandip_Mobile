@@ -131,6 +131,16 @@ for i in $(seq 1 11); do curl -s -o /dev/null -w "%{http_code} " -H "X-Forwarded
 `pip install -c requirements.lock .`. To refresh it: create a clean venv, `pip install .`, then
 `pip freeze --exclude sandip-mobile-backend > requirements.lock`, run the tests, and commit.
 
+### Offers and shop profile
+
+- **Offers** (Admin > Offers, staff): banner images that scroll at the top of the public Shop page. Each has a title,
+  optional link (`/p/slug`, `/c/category` or an `https://` address), optional start/end dates (India time), an on/off
+  switch and an order set with the Up/Down buttons. Only admins can delete. Public list: `GET /api/offers`.
+- **Shop profile** (Admin > Shop profile, admin only): shop name, phone, WhatsApp, address, hours, map link, about text
+  and the owner card (name, role, message, photo). The public site and invoice PDFs use these values and fall back to
+  `frontend/src/shopConfig.ts` / the `SHOP_*` environment settings for anything left empty. Public: `GET /api/shop-profile`.
+- Banner and owner photos are saved as WebP in the uploads volume, so they are covered by the uploads backup below.
+
 ### Backups
 
 Two things hold state: the Postgres volume and the uploads volume. Back up both, regularly,
@@ -140,13 +150,13 @@ and test a restore.
 # database (portable SQL dump)
 docker compose exec -T db pg_dump -U shop shop | gzip > backup-db-$(date +%F).sql.gz
 
-# uploads (product photos)
+# uploads (product, offer banner and owner photos)
 docker compose cp backend:/data/uploads ./backup-uploads-$(date +%F)
 ```
 
 Restore the database with `gunzip -c backup-db-DATE.sql.gz | docker compose exec -T db psql -U shop shop`
 into an empty database, and copy the uploads folder back with `docker compose cp ./backup-uploads-DATE/. backend:/data/uploads`.
-Take the database dump and the uploads copy at the same time so product photos match the records.
+Take the database dump and the uploads copy at the same time so product, offer and owner photos match the records.
 Copy backups off the server.
 
 ### Updating

@@ -51,7 +51,7 @@ describe("AdminLayout", () => {
     renderAs("employee");
     fireEvent.click(screen.getByRole("button", { name: "More" }));
     const sheet = screen.getByRole("dialog", { name: "More" });
-    expect(within(sheet).getAllByRole("link").map((l) => l.textContent)).toEqual(["Products", "Stock"]);
+    expect(within(sheet).getAllByRole("link").map((l) => l.textContent)).toEqual(["Products", "Stock", "Offers"]);
     for (const el of [...within(sheet).getAllByRole("link"), within(sheet).getByRole("button", { name: "Log out" })]) {
       expect(el.className).toContain("min-h-[48px]");
     }
