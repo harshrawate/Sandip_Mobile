@@ -55,7 +55,7 @@ JWT access (30 min) + refresh (7 days) tokens with `token_version`; argon2 passw
 - Website + backend: complete and merged to `main`. Home uses the original green-hero design (lighter/category-first variants were tried and reverted).
 - Open owner items: real shop details (name, address, hours, phone, WhatsApp, GSTIN, logo, About text), real product photos, deployment with HTTPS,
   decision on GST-vs-discount order. Phone testing was blocked by the hotspot network.
-- React Native app: in progress in the app repo (see its project.md). Push notifications are out of scope for now. Backend changes for the app: none so far.
+- React Native app: all 17 tasks built and reviewed on mock data in the app repo (see its project.md); not pushed yet; push notifications out of scope. Backend changes for the app: none.
 
 ## Known gaps / ideas
 
