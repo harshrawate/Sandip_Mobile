@@ -87,6 +87,7 @@ Employees are deactivated, not deleted, so records they created keep their autho
 
 ### Public site
 
+- Navigation: one navbar on every public page with four links: Home, Shop, About Us and Contact Us. On phones it collapses to a menu button. Shop lists all products with the category filters. About Us and Contact Us are simple pages with the shop story, address, hours, phone, WhatsApp and map, all read from the shop config.
 - Home: search box, category tiles (Mobiles, Accessories, Home Appliances), featured products and a shop info strip with address, hours and map link.
 - Category and search results: a two-column card grid on phones, with filter and sort in a bottom sheet. Filters are brand and price range.
 - Product page: photo gallery, name, price (and MRP with the discount, if set), a specifications list and a description. A sticky bottom bar holds two buttons, "Book shop visit" and "Call / WhatsApp".

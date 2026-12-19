@@ -165,6 +165,23 @@
 - [ ] **Step 4:** Run. Expected: PASS.
 - [ ] **Step 5:** Commit `feat: admin shell and dashboard`.
 
+### Task 8b: Public navbar and static pages (added after owner request)
+
+**Files:**
+- Create: `frontend/src/components/Navbar.tsx`, `src/pages/Shop.tsx`, `src/pages/About.tsx`, `src/pages/Contact.tsx`
+- Modify: `src/layouts/PublicLayout.tsx`, `src/App.tsx`, `src/shopConfig.ts`
+- Test: `src/components/Navbar.test.tsx`, `src/pages/Contact.test.tsx`
+
+**Interfaces:**
+- Consumes: `shopConfig` (name, phone, WhatsApp, address, hours, map link), existing Category listing component from Task 7.
+- Produces: routes `/shop`, `/about`, `/contact`. Navbar links in order: Home `/`, Shop `/shop`, About Us `/about`, Contact Us `/contact`.
+
+- [ ] **Step 1:** Write tests: `Navbar::renders_four_links_in_order`, `Navbar::marks_current_route_active`, `Navbar::mobile_menu_toggles_and_closes_on_navigate`, `Contact::shows_address_hours_and_tel_and_whatsapp_links_from_config`.
+- [ ] **Step 2:** Run `npm test`. Expected: FAIL.
+- [ ] **Step 3:** Implement. Navbar is sticky on top, shop name on the left, links on the right from `md` up and a 44px menu button below `md`. `/shop` reuses the Task 7 product grid and filters with no category preselected. The admin area does not show this navbar.
+- [ ] **Step 4:** Run `npm test` and `npm run build`. Expected: PASS.
+- [ ] **Step 5:** Commit `feat: public navbar, shop, about and contact pages`.
+
 ### Task 9: Admin screens for products, bookings, employees
 
 **Files:**
