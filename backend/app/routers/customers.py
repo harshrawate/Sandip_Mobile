@@ -5,6 +5,7 @@ from typing import Literal
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.audit import log_action
@@ -133,9 +134,15 @@ def update_customer(customer_id: int, body: CustomerUpdate, db: Session = Depend
 @router.delete("/{customer_id}", status_code=status.HTTP_204_NO_CONTENT)
 def delete_customer(customer_id: int, db: Session = Depends(get_session), user: User = Depends(_admin)):
     c = _get(db, customer_id)
-    db.delete(c)
-    log_action(db, user, "delete", "customer", customer_id)
-    db.commit()
+    try:
+        db.delete(c)
+        log_action(db, user, "delete", "customer", customer_id)  # flushes the delete
+        db.commit()
+    except IntegrityError:
+        # invoices.customer_id is ON DELETE RESTRICT
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT,
+                            "This customer has invoices and cannot be deleted") from None
 
 
 @router.post("/{customer_id}/payment", response_model=CustomerOut)

@@ -51,6 +51,8 @@ def _clean(engine):
         names = ", ".join(f'"{n}"' for n in tables)
         with engine.begin() as conn:
             conn.execute(text(f"TRUNCATE {names} RESTART IDENTITY CASCADE"))
+            # Standalone sequences are not reset by RESTART IDENTITY.
+            conn.execute(text("ALTER SEQUENCE invoice_number_seq RESTART"))
 
 
 @pytest.fixture

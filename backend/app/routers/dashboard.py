@@ -11,6 +11,7 @@ from app.deps import require_role
 from app.models.booking import BookingStatus, VisitBooking
 from app.models.catalog import Product
 from app.models.customer import Customer
+from app.models.invoice import Invoice, InvoiceStatus
 from app.models.stock import StockEntry
 from app.models.user import Role, User
 
@@ -54,7 +55,6 @@ def _money(value: Decimal) -> str:
     return f"{value:.2f}"
 
 
-# Later tasks (stock, billing) replace the placeholders below.
 def total_dues(db: Session) -> str:
     return _money(db.scalar(select(func.coalesce(func.sum(Customer.dues), 0))) or Decimal(0))
 
@@ -71,7 +71,14 @@ def stock_in_this_month(db: Session, month_start: datetime) -> str:
 
 
 def invoices_this_month(db: Session, month_start: datetime) -> str:
-    return _money(Decimal(0))
+    # Active (not cancelled) invoices dated in the current IST month.
+    first = month_start.astimezone(IST).date()
+    nxt = first.replace(year=first.year + 1, month=1) if first.month == 12 else first.replace(month=first.month + 1)
+    total = db.scalar(
+        select(func.coalesce(func.sum(Invoice.total), 0))
+        .where(Invoice.status == InvoiceStatus.active, Invoice.date >= first, Invoice.date < nxt)
+    )
+    return _money(Decimal(total or 0))
 
 
 @router.get("", response_model=DashboardOut)
