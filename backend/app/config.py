@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me-in-production-0123456789abcdef"
     shop_name: str = "Sandip Mobile"
     upload_dir: str = "uploads"
+    app_env: str = "development"
     cors_origins: list[str] = ["http://localhost:5173"]
 
 
