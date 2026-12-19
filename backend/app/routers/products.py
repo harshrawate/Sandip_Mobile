@@ -107,6 +107,18 @@ def list_products(
     return [_out(p) for p in paginate(db, stmt.order_by(*order), page, response).all()]
 
 
+@public_router.get("/brands", response_model=list[str])
+def list_brands(category: str | None = None, q: str | None = None, db: Session = Depends(get_session)):
+    """Distinct non-empty brands of visible products matching the category/search (for the filter sheet)."""
+    stmt = select(Product.brand).where(Product.is_hidden.is_(False), Product.brand != "")
+    if category:
+        stmt = stmt.join(Category, Category.id == Product.category_id).where(Category.slug == category)
+    if q:
+        like = f"%{_esc(q)}%"
+        stmt = stmt.where(or_(Product.name.ilike(like, escape="\\"), Product.brand.ilike(like, escape="\\")))
+    return list(db.scalars(stmt.distinct().order_by(Product.brand)))
+
+
 @public_router.get("/{slug}", response_model=ProductOut)
 def get_product(slug: str, db: Session = Depends(get_session)):
     p = db.scalar(_base_query().where(Product.slug == slug, Product.is_hidden.is_(False)))

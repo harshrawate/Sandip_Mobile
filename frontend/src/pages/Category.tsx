@@ -52,10 +52,20 @@ export function Category({ title: pageTitle }: { title?: string } = {}) {
     items: products, total, loading: refreshing, loadingMore, error, moreError, loadMore,
   } = usePagedList<Product>(`/api/products?${query}`, { resetKey: `${categorySlug ?? ""}|${q}` });
 
+  // Brands come from their own endpoint so the filter lists every brand, not just the loaded pages.
   useEffect(() => {
-    if (!products) return;
-    setBrands((prev) => [...new Set([...prev, ...products.map((p) => p.brand).filter(Boolean)])].sort());
-  }, [products]);
+    let live = true;
+    const p = new URLSearchParams();
+    if (categorySlug) p.set("category", categorySlug);
+    if (q) p.set("q", q);
+    api
+      .get<string[]>(`/api/products/brands?${p}`)
+      .then((b) => live && setBrands(Array.isArray(b) ? b : []))
+      .catch(() => live && setBrands([]));
+    return () => {
+      live = false;
+    };
+  }, [categorySlug, q]);
 
   function apply(f: Filters) {
     const next = new URLSearchParams(sp);

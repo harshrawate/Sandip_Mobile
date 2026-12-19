@@ -82,4 +82,14 @@ describe("api client", () => {
     );
     expect(await api.getWithTotal<{ entries: unknown[] }>("/api/r")).toEqual({ data: { entries: [] }, total: 7 });
   });
+
+  it("missing_header_on_full_page_keeps_load_more_possible", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json(200, [{ id: 3 }, { id: 4 }]));
+    expect((await api.getPage("/api/x?limit=2&offset=2")).total).toBe(5);
+  });
+
+  it("missing_header_on_stock_report_uses_entries", async () => {
+    vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(json(200, { entries: [{ id: 1 }] }));
+    expect((await api.getWithTotal("/api/r?limit=20&offset=0")).total).toBe(1);
+  });
 });

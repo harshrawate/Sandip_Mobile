@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, ApiError } from "../api/client";
-import type { Product } from "../api/catalog";
 import { useAuth } from "../auth/AuthContext";
+import { ProductSearch } from "../components/ProductSearch";
 import { LoadMore } from "../components/LoadMore";
 import { ButtonSpinner, InlineLoader, SkeletonRows } from "../components/Loader";
 import { PAGE_SIZE } from "../lib/usePagedList";
@@ -63,9 +63,8 @@ interface Values {
   note: string;
 }
 
-function StockForm({ initial, products, saving, error, onSubmit, onCancel }: {
+function StockForm({ initial, saving, error, onSubmit, onCancel }: {
   initial?: StockEntry;
-  products: Product[];
   saving: boolean;
   error: string;
   onSubmit: (v: Partial<Values>) => void;
@@ -74,6 +73,7 @@ function StockForm({ initial, products, saving, error, onSubmit, onCancel }: {
   const [date, setDate] = useState(initial?.entry_date ?? todayIST());
   const [item, setItem] = useState(initial?.item_name ?? "");
   const [productId, setProductId] = useState(initial?.product_id ? String(initial.product_id) : "");
+  const [productName, setProductName] = useState(initial?.product_id ? `Product #${initial.product_id}` : "");
   const [qty, setQty] = useState(initial ? String(initial.quantity) : "");
   const [cost, setCost] = useState(initial?.unit_cost ?? "");
   const [supplier, setSupplier] = useState(initial?.supplier ?? "");
@@ -113,11 +113,15 @@ function StockForm({ initial, products, saving, error, onSubmit, onCancel }: {
         <input id={`${id}-date`} type="date" className={input} value={date} onChange={(e) => setDate(e.target.value)} /></div>
       <div><label htmlFor={`${id}-item`} className="mb-1 block text-sm font-medium">Item name</label>
         <input id={`${id}-item`} className={input} maxLength={200} value={item} onChange={(e) => setItem(e.target.value)} /></div>
-      <div><label htmlFor={`${id}-product`} className="mb-1 block text-sm font-medium">Linked product (optional)</label>
-        <select id={`${id}-product`} className={input} value={productId} onChange={(e) => setProductId(e.target.value)}>
-          <option value="">None</option>
-          {products.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-        </select></div>
+      <div><div className="mb-1 block text-sm font-medium">Linked product (optional)</div>
+        {productId ? (
+          <div className="flex items-center gap-2">
+            <span data-testid="linked-product" className="min-w-0 flex-1 truncate rounded-lg border bg-gray-50 px-3 py-2">{productName}</span>
+            <button type="button" className="min-h-[44px] rounded-lg border px-4" onClick={() => { setProductId(""); setProductName(""); }}>Clear</button>
+          </div>
+        ) : (
+          <ProductSearch label="Linked product (optional)" placeholder="Search a product to link" onPick={(p) => { setProductId(String(p.id)); setProductName(p.name); }} />
+        )}</div>
       <div><label htmlFor={`${id}-qty`} className="mb-1 block text-sm font-medium">Quantity</label>
         <input id={`${id}-qty`} inputMode="numeric" className={input} value={qty} onChange={(e) => setQty(e.target.value)} /></div>
       <div><label htmlFor={`${id}-cost`} className="mb-1 block text-sm font-medium">Unit cost (INR)</label>
@@ -148,12 +152,13 @@ export function Stock() {
   const [loadingMore, setLoadingMore] = useState(false);
   const [moreError, setMoreError] = useState(false);
   const gen = useRef(0);
+  // After an edit the refetch covers every row already on screen, so the list does not jump back to page 1.
+  const keep = useRef(0);
   const [adding, setAdding] = useState(false);
   const [editing, setEditing] = useState<number | null>(null);
   const [deleting, setDeleting] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
-  const [products, setProducts] = useState<Product[]>([]);
   const reportUrl = `/api/admin/stock/report?period=${period}&date=${date}`;
 
   useEffect(() => {
@@ -164,7 +169,19 @@ export function Stock() {
     setError("");
     setMoreError(false);
     setLoadingMore(false);
-    api.getWithTotal<Report>(`${reportUrl}&limit=${PAGE_SIZE}&offset=0`)
+    const want = Math.max(PAGE_SIZE, keep.current);
+    keep.current = 0;
+    (async () => {
+      let first = await api.getWithTotal<Report>(`${reportUrl}&limit=${Math.min(100, want)}&offset=0`);
+      let entries = first.data.entries;
+      while (want > 100 && entries.length < Math.min(want, first.total)) {
+        const more = await api.getWithTotal<Report>(`${reportUrl}&limit=${Math.min(100, want - entries.length)}&offset=${entries.length}`);
+        if (more.data.entries.length === 0) break;
+        entries = [...entries, ...more.data.entries];
+        first = { data: first.data, total: more.total };
+      }
+      return { data: { ...first.data, entries }, total: first.total };
+    })()
       .then(({ data, total }) => { if (!cancelled) { setReport(data); setEntryTotal(total); setError(""); setFetching(false); } })
       .catch(() => { if (!cancelled) { setError("Could not load the stock report."); setFetching(false); } });
     return () => { cancelled = true; };
@@ -190,21 +207,13 @@ export function Stock() {
       .catch(() => { if (mine === gen.current) { setMoreError(true); setLoadingMore(false); } });
   }
 
-  useEffect(() => {
-    if (!adding && editing === null) return;
-    let cancelled = false;
-    api.get<Product[]>("/api/admin/products?limit=100")
-      .then((p) => { if (!cancelled && Array.isArray(p)) setProducts(p); })
-      .catch(() => {});
-    return () => { cancelled = true; };
-  }, [adding, editing]);
-
   async function create(v: Partial<Values>) {
     setBusy(true);
     setFormError("");
     try {
       await api.post("/api/admin/stock", v);
       setAdding(false);
+      keep.current = report?.entries.length ?? 0;
       setReload((n) => n + 1);
     } catch (e) {
       setFormError(msg(e, "Could not save the entry."));
@@ -219,6 +228,7 @@ export function Stock() {
     try {
       await api.patch(`/api/admin/stock/${id}`, v);
       setEditing(null);
+      keep.current = report?.entries.length ?? 0;
       setReload((n) => n + 1);
     } catch (e) {
       setFormError(msg(e, "Could not save the entry."));
@@ -233,6 +243,7 @@ export function Stock() {
     try {
       await api.del(`/api/admin/stock/${id}`);
       setDeleting(null);
+      keep.current = report?.entries.length ?? 0;
       setReload((n) => n + 1);
     } catch (e) {
       setError(msg(e, "Could not delete the entry."));
@@ -249,7 +260,7 @@ export function Stock() {
           <button onClick={() => { setAdding(true); setEditing(null); setFormError(""); }} className="min-h-[48px] rounded-lg bg-gray-900 px-5 text-base font-semibold text-white">Add stock entry</button>
         )}
       </div>
-      {adding && <StockForm products={products} saving={busy} error={formError} onSubmit={create} onCancel={() => setAdding(false)} />}
+      {adding && <StockForm saving={busy} error={formError} onSubmit={create} onCancel={() => setAdding(false)} />}
 
       <div role="tablist" aria-label="Report period" className="mb-3 flex gap-2">
         {PERIODS.map((p) => (
@@ -295,7 +306,7 @@ export function Stock() {
             {report.entries.map((e) => (
               <li key={e.id} className="p-3">
                 {editing === e.id ? (
-                  <StockForm initial={e} products={products} saving={busy} error={formError} onSubmit={(v) => update(e.id, v)} onCancel={() => setEditing(null)} />
+                  <StockForm initial={e} saving={busy} error={formError} onSubmit={(v) => update(e.id, v)} onCancel={() => setEditing(null)} />
                 ) : (
                   <>
                     <div className="flex items-start justify-between gap-2">

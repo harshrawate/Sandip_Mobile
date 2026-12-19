@@ -22,7 +22,8 @@ const mk = (id: number, name: string, brand: string, price: string): Product => 
 beforeEach(() => {
   get.mockReset();
   getPage.mockReset();
-  get.mockImplementation(async () => [{ id: 1, name: "Mobiles", slug: "mobiles", sort_order: 1 }]);
+  get.mockImplementation(async (path: string) =>
+    path.startsWith("/api/products/brands") ? ["Acme", "Zed"] : [{ id: 1, name: "Mobiles", slug: "mobiles", sort_order: 1 }]);
   getPage.mockImplementation(async () => ({
     items: [mk(1, "Phone A", "Acme", "10000.00"), mk(2, "Phone B", "Zed", "20000.00")],
     total: 2,
@@ -54,5 +55,19 @@ describe("Category", () => {
         calls.some((p) => p.includes("category=mobiles") && p.includes("sort=price_asc") && p.includes("min_price=5000")),
       ).toBe(true);
     });
+  });
+
+  it("brand_filter_lists_brands_from_endpoint_not_loaded_pages", async () => {
+    getPage.mockImplementation(async () => ({ items: [mk(1, "Phone A", "Acme", "1")], total: 40 }));
+    render(
+      <MemoryRouter initialEntries={["/c/mobiles?q=ph"]}>
+        <Routes><Route path="/c/:categorySlug" element={<Category />} /></Routes>
+      </MemoryRouter>,
+    );
+    await screen.findByTestId("product-grid");
+    expect(get).toHaveBeenCalledWith("/api/products/brands?category=mobiles&q=ph");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /filter/i }));
+    expect(await screen.findByRole("option", { name: "Zed" })).toBeInTheDocument();
   });
 });

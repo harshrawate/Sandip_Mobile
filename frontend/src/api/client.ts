@@ -127,9 +127,16 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 async function getWithTotal<T>(path: string): Promise<{ data: T; total: number }> {
   const res = await requestRaw("GET", path);
   const data = (await res.json()) as T;
-  const n = Number(res.headers.get("X-Total-Count"));
-  const total = Number.isFinite(n) && res.headers.has("X-Total-Count") ? n : Array.isArray(data) ? data.length : 0;
-  return { data, total };
+  const header = res.headers.get("X-Total-Count");
+  const n = Number(header);
+  if (header !== null && header !== "" && Number.isFinite(n)) return { data, total: n };
+  // Header missing (proxy stripped it): assume one more row exists when the page came back full, so
+  // "Load more" stays available instead of showing "of 0".
+  const rows = Array.isArray(data) ? data : (data as { entries?: unknown[] } | null)?.entries;
+  const len = Array.isArray(rows) ? rows.length : 0;
+  const limit = Number(/[?&]limit=(\d+)/.exec(path)?.[1] ?? 0);
+  const offset = Number(/[?&]offset=(\d+)/.exec(path)?.[1] ?? 0);
+  return { data, total: offset + len + (limit > 0 && len >= limit ? 1 : 0) };
 }
 
 /** Fetch a binary response (e.g. a PDF) with the auth header, refreshing the token once on 401. */

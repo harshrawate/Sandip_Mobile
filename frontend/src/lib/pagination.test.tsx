@@ -9,6 +9,7 @@ import { Products } from "../admin/Products";
 import { Stock } from "../admin/Stock";
 import { AuthContext } from "../auth/AuthContext";
 import { Category } from "../pages/Category";
+import { ProductSearch } from "../components/ProductSearch";
 import { usePagedList } from "./usePagedList";
 
 vi.mock("../api/client", async (orig) => ({
@@ -237,5 +238,74 @@ describe("LoadMore on pages", () => {
     fireEvent.click(screen.getByRole("button", { name: "Load more" }));
     expect(await screen.findByText(/Could not load more/)).toBeInTheDocument();
     expect(screen.getByText("Stk 1")).toBeInTheDocument();
+  });
+});
+
+describe("ProductSearch", () => {
+  it("searches_debounced_with_limit_and_picks", async () => {
+    vi.mocked(api.get).mockResolvedValue([{ id: 3, name: "Cover", price: "299.00" }] as never);
+    const onPick = vi.fn();
+    render(<ProductSearch label="Find" onPick={onPick} />);
+    fireEvent.change(screen.getByLabelText("Find"), { target: { value: "cov" } });
+    expect(api.get).not.toHaveBeenCalled(); // debounced
+    fireEvent.click(await screen.findByRole("button", { name: "Cover" }));
+    expect(api.get).toHaveBeenCalledWith("/api/admin/products?q=cov&limit=10");
+    expect(onPick).toHaveBeenCalledWith({ id: 3, name: "Cover", price: "299.00" });
+    expect(screen.getByLabelText("Find")).toHaveValue("");
+  });
+
+  it("ignores_stale_search_results", async () => {
+    let slow!: (v: unknown) => void;
+    vi.mocked(api.get)
+      .mockImplementationOnce(() => new Promise((r) => (slow = r)) as never)
+      .mockResolvedValueOnce([{ id: 2, name: "Fresh", price: "1" }] as never);
+    render(<ProductSearch label="Find" onPick={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Find"), { target: { value: "a" } });
+    await waitFor(() => expect(api.get).toHaveBeenCalledTimes(1));
+    fireEvent.change(screen.getByLabelText("Find"), { target: { value: "ab" } });
+    await screen.findByRole("button", { name: "Fresh" });
+    slow([{ id: 1, name: "Stale", price: "1" }]);
+    await Promise.resolve();
+    expect(screen.queryByRole("button", { name: "Stale" })).not.toBeInTheDocument();
+  });
+
+  it("shows_error_and_empty_states", async () => {
+    vi.mocked(api.get).mockRejectedValueOnce(new Error("x"));
+    render(<ProductSearch label="Find" onPick={() => {}} />);
+    fireEvent.change(screen.getByLabelText("Find"), { target: { value: "zz" } });
+    expect(await screen.findByRole("alert")).toHaveTextContent(/Could not search/);
+  });
+});
+
+describe("pagination follow-ups", () => {
+  it("stock_refetches_loaded_row_count_after_delete_instead_of_page_one", async () => {
+    const e = (id: number) => ({ id, entry_date: "2026-12-19", item_name: `Stk ${id}`, product_id: null, quantity: 1, unit_cost: "10.00", supplier: "", note: "" });
+    const rep = (entries: unknown[]) => ({ from: "2026-12-19", to: "2026-12-19", total_items: 3, total_value: "30.00", entries });
+    const first = Array.from({ length: 20 }, (_, i) => e(i + 1));
+    vi.mocked(api.getWithTotal)
+      .mockResolvedValueOnce({ data: rep(first), total: 21 } as never)
+      .mockResolvedValueOnce({ data: rep([e(21)]), total: 21 } as never)
+      .mockResolvedValue({ data: rep([...first.slice(1), e(21)]), total: 20 } as never);
+    vi.mocked(api.del).mockResolvedValue(undefined as never);
+    render(wrap(<Stock />));
+    await screen.findByText("Stk 1");
+    fireEvent.click(screen.getByRole("button", { name: "Load more" }));
+    await screen.findByText("Stk 21");
+    fireEvent.click(screen.getByRole("button", { name: "Delete Stk 1" }));
+    fireEvent.click(screen.getByRole("button", { name: "Yes, delete" }));
+    await waitFor(() => expect(vi.mocked(api.getWithTotal).mock.calls.length).toBe(3));
+    expect(vi.mocked(api.getWithTotal).mock.calls[2][0]).toContain("limit=21&offset=0");
+    await screen.findByText("Stk 21");
+  });
+
+  it("new_product_not_prepended_when_it_misses_active_search", async () => {
+    const p = (id: number, name: string) => ({ id, category_id: 1, name, slug: `p${id}`, brand: "", price: "10", mrp: null, description: "", specs: {}, is_available: true, is_featured: false, is_hidden: false, created_at: "", images: [] });
+    getPage.mockResolvedValue({ items: [p(1, "Pixel")], total: 1 });
+    render(wrap(<Products />));
+    await screen.findByText("Pixel");
+    fireEvent.change(screen.getByLabelText("Search products"), { target: { value: "pix" } });
+    await waitFor(() => expect(getPage).toHaveBeenLastCalledWith("/api/admin/products?q=pix&limit=20&offset=0"));
+    await screen.findByText("Pixel");
+    expect(screen.getByTestId("showing-count")).toHaveTextContent("Showing 1 of 1");
   });
 });

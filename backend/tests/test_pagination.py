@@ -230,3 +230,59 @@ def test_bookings_include_product_name(client, db, staff):
     rows = client.get("/api/admin/bookings", headers=staff).json()
     by = {r["name"]: r["product_name"] for r in rows}
     assert by == {"A": "Phone 03", "B": None}
+
+
+def test_patch_booking_returns_product_name(client, db, staff):
+    _seed_products(db)
+    pid = db.query(Product).filter_by(slug="phone-3").one().id
+    b = VisitBooking(name="A", phone="9876543210", product_id=pid)
+    db.add(b)
+    db.commit()
+    r = client.patch(f"/api/admin/bookings/{b.id}", headers=staff, json={"note": "hi"})
+    assert r.json()["product_name"] == "Phone 03"
+
+
+def _brand_products(db):
+    phones = Category(name="Phones", slug="phones")
+    audio = Category(name="Audio", slug="audio")
+    db.add_all([phones, audio])
+    db.flush()
+    db.add_all([
+        Product(category_id=phones.id, name="A1", slug="a1", brand="Zed", price=1),
+        Product(category_id=phones.id, name="A2", slug="a2", brand="Acme", price=1),
+        Product(category_id=phones.id, name="A3", slug="a3", brand="Acme", price=1),
+        Product(category_id=phones.id, name="A4", slug="a4", brand="", price=1),
+        Product(category_id=phones.id, name="Hid", slug="hid", brand="Ghost", price=1, is_hidden=True),
+        Product(category_id=audio.id, name="Buds", slug="buds", brand="Boat", price=1),
+    ])
+    db.commit()
+
+
+def test_brands_distinct_sorted_excludes_hidden_and_empty(client, db):
+    _brand_products(db)
+    r = client.get("/api/products/brands")
+    assert r.status_code == 200
+    assert r.json() == ["Acme", "Boat", "Zed"]
+
+
+def test_brands_category_and_search_filters(client, db):
+    _brand_products(db)
+    assert client.get("/api/products/brands", params={"category": "phones"}).json() == ["Acme", "Zed"]
+    assert client.get("/api/products/brands", params={"category": "audio"}).json() == ["Boat"]
+    assert client.get("/api/products/brands", params={"q": "buds"}).json() == ["Boat"]
+
+
+def test_brands_route_not_shadowed_by_slug(client, db):
+    _brand_products(db)
+    db.add(Product(category_id=db.query(Category).first().id, name="Brands", slug="brands", brand="X", price=1))
+    db.commit()
+    assert isinstance(client.get("/api/products/brands").json(), list)
+
+
+@pytest.mark.parametrize("url", ["/api/admin/products", "/api/admin/bookings", "/api/admin/customers",
+                                 "/api/admin/stock", "/api/admin/stock/report?period=day",
+                                 "/api/admin/invoices"])
+def test_paged_admin_routes_need_auth_and_staff_role(client, make_user, auth_header, url):
+    assert client.get(url).status_code == 401
+    assert client.get(url, headers=auth_header(make_user(Role.user))).status_code == 403
+    assert client.get(url, headers=auth_header(make_user(Role.employee))).status_code == 200

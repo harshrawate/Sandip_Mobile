@@ -111,4 +111,4 @@ def update_booking(booking_id: int, body: BookingPatch, db: Session = Depends(ge
     log_action(db, user, "update", "booking", booking.id)
     db.commit()
     db.refresh(booking)
-    return booking
+    return _named(db, [booking])[0]

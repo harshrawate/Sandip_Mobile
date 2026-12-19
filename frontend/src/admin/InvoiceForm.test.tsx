@@ -138,7 +138,8 @@ describe("InvoiceForm price and totals wording", () => {
       Promise.resolve(url.startsWith("/api/admin/products") ? [{ id: 3, name: "Cover", price: "299.00" }] : [])) as never);
     mount();
     const pick = await screen.findByLabelText("Pick product 1");
-    fireEvent.change(pick, { target: { value: "3" } });
+    fireEvent.change(pick, { target: { value: "cov" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Cover" }));
     expect(screen.getByLabelText("Price (excl. GST) 1")).toHaveValue("299");
     expect(screen.queryByText(/may already include GST/)).not.toBeInTheDocument(); // GST 0
     fireEvent.change(screen.getByLabelText("GST % 1"), { target: { value: "18" } });

@@ -29,7 +29,11 @@ export function Products() {
 
   function put(p: AdminProduct) {
     const exists = !!products?.some((x) => x.id === p.id);
-    update((l) => (exists ? l.map((x) => (x.id === p.id ? p : x)) : [p, ...l]), exists ? 0 : 1);
+    if (exists) return update((l) => l.map((x) => (x.id === p.id ? p : x)));
+    // A new product only joins the list when it matches the active search (same rule as the server).
+    const t = term.toLowerCase();
+    if (t && !p.name.toLowerCase().includes(t) && !p.brand.toLowerCase().includes(t)) return;
+    update((l) => [p, ...l], 1);
   }
 
   function upsert(p: AdminProduct) {
