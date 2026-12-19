@@ -29,7 +29,7 @@ beforeEach(() => undefined);
 describe("Home", () => {
   it("renders_hero_and_category_tiles", async () => {
     setup();
-    expect(screen.getByRole("link", { name: "Shop now" })).toHaveAttribute("href", "/shop");
+    expect(screen.getByRole("link", { name: "Browse shop" })).toHaveAttribute("href", "/shop");
     expect(screen.getByRole("link", { name: "Book shop visit" })).toHaveAttribute("href", "/contact");
     expect(screen.getByText(/see them in person/i)).toBeInTheDocument();
     const tile = await screen.findByRole("link", { name: /Mobiles/ });

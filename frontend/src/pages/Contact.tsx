@@ -14,7 +14,7 @@ export function Contact() {
         <p>{shop.hours}</p>
       </section>
       <div className="grid gap-3 sm:grid-cols-3">
-        <a href={`tel:${shop.phone}`} className={`${btn} bg-brand-600 text-white hover:bg-brand-700`}>
+        <a href={`tel:${shop.phone}`} className={`${btn} bg-brand-700 text-white hover:bg-brand-800`}>
           Call {shop.phoneDisplay}
         </a>
         <a
