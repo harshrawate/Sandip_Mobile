@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { describe, expect, it, vi } from "vitest";
 import { AuthContext, type AuthValue, type Role } from "../auth/AuthContext";
@@ -44,7 +44,10 @@ describe("AdminLayout", () => {
     const buttons = screen.getAllByRole("button", { name: "Log out" });
     // one in the mobile header, one in the md+ side menu
     expect(buttons).toHaveLength(2);
-    fireEvent.click(buttons[0]);
+    const mobile = within(screen.getByRole("banner")).getByRole("button", { name: "Log out" });
+    const side = within(screen.getByRole("complementary")).getByRole("button", { name: "Log out" });
+    expect(mobile).not.toBe(side);
+    fireEvent.click(mobile);
     expect(logout).toHaveBeenCalledTimes(1);
   });
 });

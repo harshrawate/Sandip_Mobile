@@ -11,7 +11,7 @@ IST = timezone(timedelta(hours=5, minutes=30))
 
 def _booking(db, created_at, status=BookingStatus.new, product_id=None, name="Ravi"):
     b = VisitBooking(name=name, phone="9876543210", status=status,
-                     created_at=created_at, product_id=product_id)
+                     created_at=created_at.astimezone(timezone.utc), product_id=product_id)
     db.add(b)
     db.commit()
     return b
