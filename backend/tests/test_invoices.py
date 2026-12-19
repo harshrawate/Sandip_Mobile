@@ -332,3 +332,26 @@ def test_concurrent_creates_get_unique_numbers(client, db, make_user, auth_heade
     nums = [r.json()["number"] for r in results]
     assert len(set(nums)) == 8
     assert _dues(db, c.id) == Decimal("8") * Decimal("1180.00")
+
+
+def test_concurrent_cancel_reverses_dues_once(client, db, make_user, auth_header):
+    c, h = _customer(db, "100.00"), _admin(make_user, auth_header)
+    inv = client.post(URL, json=_body(c.id, add_remainder_to_dues=True), headers=h).json()
+    codes = []
+
+    def cancel():
+        codes.append(client.post(f"{URL}/{inv['id']}/cancel", headers=h).status_code)
+
+    ts = [threading.Thread(target=cancel) for _ in range(4)]
+    [t.start() for t in ts]
+    [t.join() for t in ts]
+    assert sorted(codes) == [200, 409, 409, 409]
+    assert _dues(db, c.id) == Decimal("100.00")
+
+
+def test_dues_overflow_422(client, db, make_user, auth_header):
+    c, h = _customer(db, "9999999999.00"), _admin(make_user, auth_header)
+    r = client.post(URL, json=_body(c.id, add_remainder_to_dues=True), headers=h)
+    assert r.status_code == 422 and "dues" in r.json()["detail"].lower()
+    assert db.query(Invoice).count() == 0
+    assert _dues(db, c.id) == Decimal("9999999999.00")

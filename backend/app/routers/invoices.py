@@ -17,7 +17,7 @@ from app.models.invoice import Invoice, InvoiceItem, InvoiceStatus, invoice_numb
 from app.models.user import Role, User
 from app.pdf import ShopInfo, render_invoice
 from app.routers import dashboard
-from app.routers.customers import add_dues
+from app.routers.customers import _get as _get_customer, add_dues
 
 router = APIRouter(prefix="/api/admin/invoices", tags=["admin-invoices"])
 
@@ -25,7 +25,7 @@ _staff = require_role(Role.admin, Role.employee)
 _admin = require_role(Role.admin)
 
 Money = Annotated[Decimal, Field(ge=0, max_digits=12, decimal_places=2)]
-MAX_AMOUNT = Decimal("9999999999.99")  # fits NUMERIC(12,2) with headroom
+MAX_AMOUNT = Decimal("9999999999.99")  # largest value NUMERIC(12,2) can hold
 
 
 class InvoiceCreate(BaseModel):
@@ -124,8 +124,9 @@ def list_invoices(customer_id: int | None = None, status_: InvoiceStatus | None 
 
 @router.post("", response_model=InvoiceDetail, status_code=status.HTTP_201_CREATED)
 def create_invoice(body: InvoiceCreate, db: Session = Depends(get_session), user: User = Depends(_staff)):
-    day = body.date or dashboard.now_ist().date()
-    if day > dashboard.now_ist().date() + timedelta(days=1):
+    today = dashboard.now_ist().date()
+    day = body.date or today
+    if day > today + timedelta(days=1):
         raise HTTPException(422, "Date is too far in the future")
 
     totals = compute(body.items, body.discount)
@@ -135,8 +136,6 @@ def create_invoice(body: InvoiceCreate, db: Session = Depends(get_session), user
         raise HTTPException(422, "Invoice amount is too large")
     if body.amount_paid > totals.total:
         raise HTTPException(422, "Amount paid is more than the total")
-    if db.get(Customer, body.customer_id) is None:
-        raise HTTPException(404, "Customer not found")
 
     remainder = totals.total - body.amount_paid
     dues_added = remainder if (body.add_remainder_to_dues and remainder > 0) else Decimal("0.00")
@@ -145,7 +144,11 @@ def create_invoice(body: InvoiceCreate, db: Session = Depends(get_session), user
     # dues change. A rolled-back nextval is not returned, so numbers can have gaps.
     # Lock the customer row BEFORE inserting the invoice: the insert's FK check takes a shared row lock, and
     # upgrading it afterwards deadlocks two concurrent creates for the same customer.
+    # Always lock (even when adding no dues) so a concurrent customer delete gives a clean 404.
+    customer = _get_customer(db, body.customer_id, lock=True)
     if dues_added > 0:
+        if customer.dues + dues_added > MAX_AMOUNT:
+            raise HTTPException(422, "Customer dues would be too large")
         add_dues(db, body.customer_id, dues_added)
     number = f"INV-{db.scalar(invoice_number_seq.next_value()):04d}"
     inv = Invoice(

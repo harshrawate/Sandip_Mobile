@@ -100,6 +100,15 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
     try {
       const d = await res.json();
       if (typeof d?.detail === "string") msg = d.detail;
+      else if (Array.isArray(d?.detail)) {
+        // FastAPI validation errors: [{ loc: [...], msg: "..." }]
+        msg = d.detail
+          .map((x: { loc?: unknown[]; msg?: string }) => {
+            const where = (x.loc ?? []).filter((p) => p !== "body").join(" > ");
+            return where ? `${where}: ${x.msg}` : String(x.msg);
+          })
+          .join("; ");
+      }
     } catch {
       /* ignore */
     }
@@ -109,7 +118,17 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return (await res.json()) as T;
 }
 
+/** Fetch a binary response (e.g. a PDF) with the auth header, refreshing the token once on 401. */
+async function getBlob(path: string): Promise<Blob> {
+  let res = await send("GET", path);
+  if (res.status === 401 && (await refreshOnce())) res = await send("GET", path);
+  if (res.status === 401) logoutOnce();
+  if (!res.ok) throw new ApiError(res.status, res.statusText || "Download failed");
+  return res.blob();
+}
+
 export const api = {
+  getBlob,
   get: <T>(path: string) => request<T>("GET", path),
   post: <T>(path: string, body?: unknown) => request<T>("POST", path, body),
   patch: <T>(path: string, body?: unknown) => request<T>("PATCH", path, body),

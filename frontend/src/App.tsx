@@ -12,11 +12,13 @@ import { Shop } from "./pages/Shop";
 
 // Admin screens load on demand so the public bundle stays small.
 const AdminLayout = lazy(() => import("./admin/AdminLayout").then((m) => ({ default: m.AdminLayout })));
-const ComingSoon = lazy(() => import("./admin/ComingSoon").then((m) => ({ default: m.ComingSoon })));
 const Bookings = lazy(() => import("./admin/Bookings").then((m) => ({ default: m.Bookings })));
 const Customers = lazy(() => import("./admin/Customers").then((m) => ({ default: m.Customers })));
 const Dashboard = lazy(() => import("./admin/Dashboard").then((m) => ({ default: m.Dashboard })));
 const Employees = lazy(() => import("./admin/Employees").then((m) => ({ default: m.Employees })));
+const InvoiceDetail = lazy(() => import("./admin/InvoiceDetail").then((m) => ({ default: m.InvoiceDetail })));
+const InvoiceForm = lazy(() => import("./admin/InvoiceForm").then((m) => ({ default: m.InvoiceForm })));
+const Invoices = lazy(() => import("./admin/Invoices").then((m) => ({ default: m.Invoices })));
 const Login = lazy(() => import("./admin/Login").then((m) => ({ default: m.Login })));
 const Products = lazy(() => import("./admin/Products").then((m) => ({ default: m.Products })));
 const Stock = lazy(() => import("./admin/Stock").then((m) => ({ default: m.Stock })));
@@ -58,7 +60,9 @@ export default function App() {
         <Route path="bookings" element={<Wait><Bookings /></Wait>} />
         <Route path="customers" element={<Wait><Customers /></Wait>} />
         <Route path="stock" element={<Wait><Stock /></Wait>} />
-        <Route path="invoices" element={<Wait><ComingSoon title="Invoices" /></Wait>} />
+        <Route path="invoices" element={<Wait><Invoices /></Wait>} />
+        <Route path="invoices/new" element={<Wait><InvoiceForm /></Wait>} />
+        <Route path="invoices/:id" element={<Wait><InvoiceDetail /></Wait>} />
         <Route
           path="employees"
           element={
