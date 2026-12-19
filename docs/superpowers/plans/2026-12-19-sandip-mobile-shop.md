@@ -264,6 +264,21 @@
 - [ ] **Step 4:** Run. Expected: PASS.
 - [ ] **Step 5:** Commit `feat: stock entries and reports`.
 
+### Task 11b: Consistent loaders everywhere (added after owner request)
+
+**Files:**
+- Create: `frontend/src/components/Loader.tsx` (exports `Spinner`, `PageLoader`, `InlineLoader`, `ButtonSpinner`, `SkeletonCard`, `SkeletonRows`), `src/components/Loader.test.tsx`
+- Modify: every page and form that fetches or submits (public Home, Category/Shop, Product, BookVisitSheet; admin Login, Dashboard, Products, ProductForm, Bookings, Employees, Customers, CustomerForm, Stock), the lazy route fallback in `src/App.tsx`, and the auth restore state in `RequireRole`.
+
+**Interfaces:**
+- Produces: `<Spinner size="sm|md|lg" label?: string/>` (CSS-only, brand green, `role="status"`, visually hidden label "Loading", respects `prefers-reduced-motion`), `<PageLoader/>` (centred spinner for whole-page waits, min-height so the footer does not jump), `<InlineLoader label/>` (spinner + short text for sections), `<ButtonSpinner/>` (spinner inside a button; the button shows it and is disabled and `aria-busy="true"` while busy), `<SkeletonCard/>` and `<SkeletonRows count/>` (shimmer placeholders for product grids and admin lists).
+
+- [ ] **Step 1:** Write tests: `Loader::spinner_has_status_role_and_accessible_label`, `Loader::button_spinner_sets_aria_busy_and_disables`, `Loader::skeleton_rows_renders_requested_count`, `Loader::reduced_motion_disables_animation_class`, `Pages::each_data_page_shows_loader_while_fetching` (one parametrised test over Home, Category, Product, Dashboard, Products, Bookings, Employees, Customers, Stock with a never-resolving mocked api).
+- [ ] **Step 2:** Run `npm test`. Expected: FAIL.
+- [ ] **Step 3:** Implement the components, then replace every ad-hoc "Loading..." text or spinner with them: skeleton grids for product lists, skeleton rows for admin lists, `PageLoader` for route-level and auth-restore waits, `ButtonSpinner` on every submit/save/delete/payment button. Wrap lazy routes in `Suspense` with `PageLoader`. Show a loader only after a 150 ms delay so fast responses do not flash.
+- [ ] **Step 4:** Run `npm test` and `npm run build`. Expected: PASS, no new warnings.
+- [ ] **Step 5:** Commit `feat: consistent loaders across the app`.
+
 ### Task 12: Invoices and PDF
 
 **Files:**
