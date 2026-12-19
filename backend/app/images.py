@@ -2,8 +2,11 @@ import io
 import uuid
 from pathlib import Path
 
-from fastapi import UploadFile
+from fastapi import HTTPException, UploadFile
 from PIL import Image, ImageOps, UnidentifiedImageError
+from sqlalchemy.orm import Session
+
+from app.config import settings
 
 MAX_BYTES = 5 * 1024 * 1024
 MAX_WIDTH = 1200
@@ -29,7 +32,7 @@ def save_image(upload: UploadFile, dest_dir: Path) -> str:
         img.load()
         img = ImageOps.exif_transpose(img)
     except (UnidentifiedImageError, OSError, SyntaxError, Image.DecompressionBombError):
-        raise ValueError("File is not a valid image")
+        raise ValueError("File is not a valid image") from None
     if img.width > MAX_WIDTH:
         img = img.resize((MAX_WIDTH, round(img.height * MAX_WIDTH / img.width)), Image.LANCZOS)
     if img.mode not in ("RGB", "RGBA"):
@@ -39,3 +42,27 @@ def save_image(upload: UploadFile, dest_dir: Path) -> str:
     name = f"{uuid.uuid4().hex}.webp"
     img.save(dest_dir / name, "WEBP", quality=85)
     return name
+
+
+def store_upload(upload: UploadFile) -> str:
+    """save_image into the configured upload dir; invalid images become HTTP 422."""
+    try:
+        return save_image(upload, Path(settings.upload_dir))
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from None
+
+
+def remove_upload(name: str | None) -> None:
+    """Delete a stored upload; silently ignores missing files and empty names."""
+    if name:
+        (Path(settings.upload_dir) / name).unlink(missing_ok=True)
+
+
+def commit_or_discard(db: Session, new_file: str) -> None:
+    """Commit; on failure roll back and delete the just-stored file so none is orphaned."""
+    try:
+        db.commit()
+    except Exception:
+        db.rollback()
+        remove_upload(new_file)
+        raise
