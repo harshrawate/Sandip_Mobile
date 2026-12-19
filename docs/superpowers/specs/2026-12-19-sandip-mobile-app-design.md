@@ -7,7 +7,7 @@ Date: 2026-12-19. Status: draft for owner approval.
 The shop owner wants a React Native phone app with the same functionality as the existing website
 (public catalog + "Book shop visit", and the staff admin panel), talking to the same FastAPI backend.
 Most of the shop's users are on phones; a real app gives a home-screen icon, native feel, camera
-photo upload, native PDF share, and push notifications for new bookings.
+photo upload, and native PDF share.
 
 The backend is not deployed yet. For now the app must run fully on **dummy data**. When the owner
 deploys the backend they will give the URL and the app switches to it with one setting.
@@ -23,7 +23,7 @@ deploys the backend they will give the URL and the app switches to it with one s
 - Switching to the real backend = set `EXPO_PUBLIC_API_URL`, no code change.
 - Phone-first UX: simple, large tap targets (>=44dp), clear loaders/skeletons, same green/white
   Cashify-like look as the web (no Cashify branding).
-- Backend additions where the app needs them (push notifications).
+- No backend changes are planned for now (push notifications were dropped from the first release).
 
 ## Non-goals / anti-goals
 
@@ -45,8 +45,7 @@ deploys the backend they will give the URL and the app switches to it with one s
 
 ### Location and tooling (my calls)
 - **Separate git repository (owner's choice):** the app lives in its own repo, created locally at
-  `D:/webdev/SandipMobileApp` (sibling of this repo) with its own history. The owner creates the empty
-  GitHub repo and gives me its URL before anything is pushed; I never create or push to a remote unasked.
+  `D:/webdev/SandipMobileApp` (sibling of this repo) with its own history. Remote: https://github.com/harshrawate/Sandip_Mobile_App (given by the owner).
   The backend additions below stay in this (backend/web) repo. This design doc and the plan stay here and
   a copy goes into the app repo's `docs/`. Because the repos are separate, the app repo copies the small
   pure libs and the API shape from here (documented in its README as "mirrors backend commit X").
@@ -58,7 +57,7 @@ deploys the backend they will give the URL and the app switches to it with one s
   (`invoiceMath` BigInt-paise money math, `format` INR/phone/IST date helpers). No monorepo workspace tooling.
 - Libraries: `expo-secure-store` (tokens), `expo-image` (photos), `expo-image-picker` (product/offer/owner
   photos from camera or gallery), `expo-file-system` + `expo-sharing` (invoice PDF), `expo-linking`
-  (tel:, WhatsApp, maps), `expo-notifications` (push), Jest + `jest-expo` + React Native Testing Library.
+  (tel:, WhatsApp, maps), Jest + `jest-expo` + React Native Testing Library.
 
 ### API layer with mock mode
 - One `ApiClient` interface (get/post/patch/del, paged get with total count, blob/file download, multipart
@@ -90,7 +89,9 @@ deploys the backend they will give the URL and the app switches to it with one s
   and clear error + retry states.
 - Safe-area handling, keyboard-avoiding forms, Android back button behaves natively.
 
-### Backend additions (small, tested)
+### Backend additions — DEFERRED (owner: no push notifications initially)
+Nothing below is built now; kept only as a future option.
+
 - `POST /api/admin/devices` (staff/admin): register an Expo push token for the signed-in user;
   `DELETE /api/admin/devices` on logout. New table `device_tokens` (migration 0010), one token per device,
   deduplicated.
@@ -105,7 +106,6 @@ deploys the backend they will give the URL and the app switches to it with one s
 - Unit tests for ported lib (money math examples from the backend), the ApiClient contract (the same test
   suite run against MockClient; HttpClient with a mocked fetch: refresh flow, 422 parsing, pagination header),
   and key screens with RNTL (carousel, booking sheet validation, invoice form totals, role gating, login).
-- Backend tests for the device-token endpoints and push-on-booking.
 - Manual QA checklist in the README (Expo Go / web preview / Android emulator or device).
 
 ### Distribution (later)
@@ -116,11 +116,7 @@ deploys the backend they will give the URL and the app switches to it with one s
 ## Calls I made after the builder check (owner can overrule)
 
 - **Phased delivery:** milestone 1 = foundation + mock + public catalog/booking/about/contact;
-  milestone 2 = staff login + all admin screens; milestone 3 = push notifications (backend endpoints +
-  app registration). Each milestone is runnable on mock data and reviewed before the next.
-- **Push is last and partly unverifiable now:** Android push needs a Firebase/FCM project and a dev build
-  (push does not work inside Expo Go). Built and unit-tested against mocks in milestone 3; verified for
-  real only after the backend is deployed and the owner creates the Firebase project (steps in README).
+  milestone 2 = staff login + all admin screens. Push notifications are OUT of scope for now. Each milestone is runnable on mock data and reviewed before the next.
 - **Backend compatibility check is a task:** milestone 1 includes verifying (by reading code + a test run)
   that nothing in the backend depends on browser-only headers; rate limits key on client IP, refresh uses a
   JSON body `refresh_token`, `token_version` (`tv`) claims are server-side only so the app just stores tokens.
