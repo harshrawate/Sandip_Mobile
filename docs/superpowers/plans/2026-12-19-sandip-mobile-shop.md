@@ -198,6 +198,23 @@
 - [ ] **Step 4:** Run the tests and run the script once against the dev DB. Expected: PASS; `GET /api/products` returns the items.
 - [ ] **Step 5:** Commit `feat: demo data seed script`.
 
+### Task 8d: Public page layout polish (added after owner feedback)
+
+**Files:**
+- Create: `frontend/src/components/Hero.tsx`, `src/components/Footer.tsx`
+- Modify: `src/layouts/PublicLayout.tsx`, `src/pages/Home.tsx`, `src/pages/Category.tsx`, `src/components/ProductCard.tsx`
+- Test: `src/components/Footer.test.tsx`, `src/pages/Home.test.tsx`
+
+**Interfaces:**
+- Consumes: `shopConfig`, product list API, existing `ProductCard`.
+- Produces: `<Hero/>` (full-width green banner: headline, one line, "Shop now" and "Book shop visit" buttons), `<Footer/>` on every public page (shop name, address, hours, tel/WhatsApp/map links, the four nav links).
+
+- [ ] **Step 1:** Write tests: `Footer::shows_address_hours_and_contact_links_from_config`, `Footer::lists_four_nav_links`, `Home::renders_hero_and_category_tiles`, `Home::shows_friendly_empty_state_when_no_featured_products`.
+- [ ] **Step 2:** Run `npm test`. Expected: FAIL.
+- [ ] **Step 3:** Implement. Content width stays centred (max 1200px) but the hero background is full-width; product grid is 2 columns on phones, 3 from `md`, 4 from `lg`; the page uses `min-h-screen` with the footer pushed to the bottom so short pages do not leave a blank area; category tiles show an icon/emoji and are taller on desktop. The mobile layout at 360px must stay unchanged in feel: no horizontal scroll.
+- [ ] **Step 4:** Run `npm test` and `npm run build`. Expected: PASS.
+- [ ] **Step 5:** Commit `feat: hero, footer and responsive grid polish`.
+
 ### Task 9: Admin screens for products, bookings, employees
 
 **Files:**
