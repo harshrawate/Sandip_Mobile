@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -7,7 +7,7 @@ from app.db import get_session
 from app.deps import current_user
 from app.limiter import limiter
 from app.models.user import Role, User
-from app.security import create_token, decode_token, verify_password
+from app.security import create_token, decode_token, normalize_email, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -15,6 +15,11 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 class LoginIn(BaseModel):
     email: str
     password: str
+
+    @field_validator("email")
+    @classmethod
+    def _norm(cls, v: str) -> str:
+        return normalize_email(v)
 
 
 class RefreshIn(BaseModel):

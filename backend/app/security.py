@@ -3,6 +3,7 @@ from typing import Literal
 
 import jwt
 from argon2 import PasswordHasher
+from argon2.exceptions import InvalidHashError, VerifyMismatchError
 
 from app.config import settings
 
@@ -18,7 +19,7 @@ def hash_password(p: str) -> str:
 def verify_password(p: str, h: str) -> bool:
     try:
         return _hasher.verify(h, p)
-    except Exception:
+    except (VerifyMismatchError, InvalidHashError):
         return False
 
 
@@ -37,3 +38,7 @@ def decode_token(token: str, kind: Literal["access", "refresh"]) -> int | None:
         return int(data["sub"])
     except (jwt.PyJWTError, KeyError, ValueError):
         return None
+
+
+def normalize_email(s: str) -> str:
+    return s.strip().lower()

@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.db import engine
 from app.models.user import Role, User
-from app.security import hash_password
+from app.security import hash_password, normalize_email
 
 
 def main() -> None:
@@ -15,6 +15,7 @@ def main() -> None:
     p.add_argument("--name", required=True)
     p.add_argument("--password", required=True)
     a = p.parse_args()
+    a.email = normalize_email(a.email)
     with Session(engine) as db:
         user = db.scalar(select(User).where(User.email == a.email))
         if user is None:

@@ -110,3 +110,11 @@ def test_log_action_writes_row(db, make_user):
     db.commit()
     row = db.query(AuditLog).one()
     assert (row.user_id, row.action, row.entity, row.entity_id) == (u.id, "create", "product", 5)
+
+
+def test_login_email_case_insensitive(client, db):
+    u = User(name="A", email="alice@x.com", password_hash=hash_password("secret123"), role=Role.user)
+    db.add(u)
+    db.commit()
+    r = client.post("/api/auth/login", json={"email": " Alice@X.com ", "password": "secret123"})
+    assert r.status_code == 200
