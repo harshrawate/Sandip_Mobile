@@ -37,6 +37,17 @@ class DashboardOut(BaseModel):
     latest_bookings: list[LatestBooking]
 
 
+def now_ist() -> datetime:
+    return datetime.now(IST)
+
+
+def ist_bounds(now: datetime) -> tuple[datetime, datetime]:
+    """Start of the IST day and IST month containing `now`, as UTC instants."""
+    day_start = now.astimezone(IST).replace(hour=0, minute=0, second=0, microsecond=0)
+    month_start = day_start.replace(day=1)
+    return day_start.astimezone(timezone.utc), month_start.astimezone(timezone.utc)
+
+
 def _money(value: Decimal) -> str:
     return f"{value:.2f}"
 
@@ -56,9 +67,7 @@ def invoices_this_month(db: Session, month_start: datetime) -> str:
 
 @router.get("", response_model=DashboardOut)
 def dashboard(db: Session = Depends(get_session), _: User = Depends(_staff)):
-    now = datetime.now(IST)
-    day_start = now.replace(hour=0, minute=0, second=0, microsecond=0)
-    month_start = day_start.replace(day=1)
+    day_start, month_start = ist_bounds(now_ist())
 
     today = db.scalar(
         select(func.count()).select_from(VisitBooking).where(VisitBooking.created_at >= day_start)

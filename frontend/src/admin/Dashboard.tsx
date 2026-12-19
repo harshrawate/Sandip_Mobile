@@ -66,7 +66,7 @@ export function Dashboard() {
                   {b.product_name ?? "No product"} · {b.status}
                 </div>
               </div>
-              <a href={`tel:${b.phone}`} className="shrink-0 rounded-lg border px-3 py-2 text-base">
+              <a href={`tel:${b.phone}`} className="inline-flex min-h-[44px] shrink-0 items-center rounded-lg border px-3 text-base">
                 {b.phone}
               </a>
             </li>

@@ -1,15 +1,15 @@
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { AuthContext, type AuthValue, type Role } from "../auth/AuthContext";
 import { AdminLayout } from "./AdminLayout";
 
-function renderAs(role: Role) {
+function renderAs(role: Role, logout: () => void = () => {}) {
   const value: AuthValue = {
     user: { id: 1, name: "A", email: "a@b.c", role, is_active: true },
     loading: false,
     login: async () => {},
-    logout: () => {},
+    logout,
   };
   return render(
     <AuthContext.Provider value={value}>
@@ -36,5 +36,15 @@ describe("AdminLayout", () => {
     renderAs("admin");
     // one in the bottom tab bar, one in the side menu
     expect(screen.getAllByRole("link", { name: "Employees" })).toHaveLength(2);
+  });
+
+  it("mobile_header_has_logout_that_calls_logout", () => {
+    const logout = vi.fn();
+    renderAs("employee", logout);
+    const buttons = screen.getAllByRole("button", { name: "Log out" });
+    // one in the mobile header, one in the md+ side menu
+    expect(buttons).toHaveLength(2);
+    fireEvent.click(buttons[0]);
+    expect(logout).toHaveBeenCalledTimes(1);
   });
 });
